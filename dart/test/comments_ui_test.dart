@@ -104,4 +104,162 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 100));
   });
+
+  testWidgets('reply drafts stay per thread across switches and clear on send or delete', (tester) async {
+    await pump(tester, 'Hello wide world');
+    final first = session.startThread(1, 5, 'First')!;
+    final second = session.startThread(6, 10, 'Second')!;
+    await tester.pump();
+
+    String replyText() => tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    comments.select(first);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Draft one');
+    await tester.pump();
+
+    comments.select(second);
+    await tester.pump();
+    expect(replyText(), isEmpty);
+    await tester.enterText(find.byType(TextField), 'Draft two');
+    await tester.pump();
+
+    comments.select(first);
+    await tester.pump();
+    expect(replyText(), 'Draft one');
+
+    comments.select(null);
+    await tester.pump();
+    comments.select(second);
+    await tester.pump();
+    expect(replyText(), 'Draft two');
+
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+    expect(replyText(), isEmpty);
+    expect(comments.threads.firstWhere((t) => t.id == second).messages.map((m) => m.text), ['Second', 'Draft two']);
+
+    comments.select(first);
+    await tester.pump();
+    expect(replyText(), 'Draft one');
+
+    comments.select(second);
+    await tester.pump();
+    expect(replyText(), isEmpty);
+
+    // Deleting a background thread drops its saved draft too.
+    session.deleteThread(first);
+    await tester.pump();
+    session.edit(Edit([
+      Change.create(Node(id: first, type: 'thread', key: 'a0')),
+      Change.create(Node(
+        id: randomId(),
+        type: 'msg',
+        parent: first,
+        key: 'a0',
+        attributes: {'by': session.id, 'name': session.name, 'text': 'Reborn'},
+      )),
+    ]));
+    await tester.pump();
+    comments.select(first);
+    await tester.pump();
+    expect(replyText(), isEmpty);
+
+    // Deleting the currently open thread also drops its in-progress draft.
+    await tester.enterText(find.byType(TextField), 'Unsent');
+    await tester.pump();
+    session.deleteThread(first);
+    await tester.pump();
+    session.edit(Edit([
+      Change.create(Node(id: first, type: 'thread', key: 'a0')),
+      Change.create(Node(
+        id: randomId(),
+        type: 'msg',
+        parent: first,
+        key: 'a0',
+        attributes: {'by': session.id, 'name': session.name, 'text': 'Reborn again'},
+      )),
+    ]));
+    await tester.pump();
+    comments.select(first);
+    await tester.pump();
+    expect(replyText(), isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('sending a reply does not clear another thread draft on synchronous reselection', (tester) async {
+    await pump(tester, 'Hello wide world');
+    final first = session.startThread(0, 5, 'First')!;
+    final second = session.startThread(6, 10, 'Second')!;
+    await tester.pump();
+
+    String replyText() => tester.widget<TextField>(find.byType(TextField)).controller!.text;
+
+    comments.select(first);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Keep me');
+    await tester.pump();
+
+    comments.select(second);
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'Send me');
+    await tester.pump();
+
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pump();
+    expect(comments.threads.firstWhere((t) => t.id == second).messages.map((m) => m.text), ['Second', 'Send me']);
+
+    comments.select(first);
+    await tester.pump();
+    expect(replyText(), 'Keep me');
+
+    comments.select(second);
+    await tester.pump();
+    expect(replyText(), isEmpty);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('deleted threads purge their cached card GlobalKeys', (tester) async {
+    await pump(tester, 'Hello wide world');
+    final first = session.startThread(0, 5, 'First')!;
+    final second = session.startThread(6, 10, 'Second')!;
+    await tester.pump();
+
+    Key? cardKey(String text) {
+      final paddings = tester.widgetList<Padding>(find.ancestor(of: find.text(text), matching: find.byType(Padding)));
+      return paddings.where((p) => p.key is GlobalKey).single.key;
+    }
+
+    final firstKey = cardKey('First');
+    final secondKey = cardKey('Second');
+    expect(firstKey, isA<GlobalKey>());
+    expect(secondKey, isA<GlobalKey>());
+
+    session.deleteThread(first);
+    await tester.pump();
+    expect(cardKey('Second'), same(secondKey));
+
+    // Re-creating a thread with the same id gets a fresh GlobalKey, proving the old one was purged.
+    session.edit(Edit([
+      Change.create(Node(id: first, type: 'thread', key: 'a0')),
+      Change.create(Node(
+        id: randomId(),
+        type: 'msg',
+        parent: first,
+        key: 'a0',
+        attributes: {'by': session.id, 'name': session.name, 'text': 'First again'},
+      )),
+    ]));
+    await tester.pump();
+    expect(cardKey('First again'), isNot(same(firstKey)));
+    expect(cardKey('Second'), same(secondKey));
+    expect(comments.threads.any((t) => t.id == second), isTrue);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
 }
