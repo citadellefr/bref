@@ -348,17 +348,32 @@ var htmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"
 
 // safeURL tells the destinations a browser follows without running code.
 func safeURL(url string) bool {
-	scheme, _, ok := strings.Cut(url, ":")
+	raw, _, ok := strings.Cut(url, ":")
 	if !ok {
 		return true
 	}
-	switch strings.ToLower(scheme) {
+	var buf [10]byte
+	n := 0
+	for i := 0; i < len(raw); i++ {
+		c := raw[i]
+		if c <= 0x20 || c == 0x7f {
+			continue
+		}
+		if n == len(buf) {
+			return true
+		}
+		if c >= 'A' && c <= 'Z' {
+			c += 'a' - 'A'
+		}
+		buf[n] = c
+		n++
+	}
+	switch string(buf[:n]) {
 	case "javascript", "vbscript", "file":
 		return false
 	case "data":
-		l := strings.ToLower(url)
 		for _, t := range [...]string{"data:image/png", "data:image/gif", "data:image/jpeg", "data:image/webp"} {
-			if strings.HasPrefix(l, t) {
+			if len(url) > len(t) && strings.EqualFold(url[:len(t)], t) && (url[len(t)] == ';' || url[len(t)] == ',') {
 				return true
 			}
 		}
