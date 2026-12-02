@@ -16,6 +16,7 @@ type inl struct {
 	n                  *Node
 	parent, prev, next *inl
 	first, last        *inl
+	textStart, textEnd int
 }
 
 func (p *inl) append(c *inl) {
@@ -221,7 +222,18 @@ func (ip *inlineParser) add(p *inl, n *Node) *inl {
 	return c
 }
 
-func (ip *inlineParser) addText(p *inl, a, b int) *inl {
+func (ip *inlineParser) addText(p *inl, a, b int) {
+	if l := p.last; l != nil && a > 0 && l.textEnd == a {
+		l.textEnd = b
+		l.n.End = ip.src(b)
+		l.n.Literal = ip.text[l.textStart:b]
+		return
+	}
+	c := ip.addToken(p, a, b)
+	c.textStart, c.textEnd = a, b
+}
+
+func (ip *inlineParser) addToken(p *inl, a, b int) *inl {
 	return ip.add(p, &Node{Kind: Text, Span: ip.span(a, b), Literal: ip.text[a:b]})
 }
 
@@ -249,7 +261,9 @@ func (ip *inlineParser) inline(p *inl) {
 	case ']':
 		ok = ip.closeBracket(p)
 	case '<':
-		ok = ip.autolink(p) || ip.htmlTag(p)
+		if gt := ip.find(">", ip.pos+1); gt >= 0 {
+			ok = ip.autolink(p, gt) || ip.htmlTag(p)
+		}
 	case '&':
 		ok = ip.entity(p)
 	case '$':
@@ -446,7 +460,6 @@ func (ip *inlineParser) delim(c byte, p *inl) bool {
 		canOpen = left && (!right || beforePunct)
 		canClose = right && (!left || afterPunct)
 	}
-	node := ip.addText(p, start, ip.pos)
 	push := canOpen || canClose
 	switch c {
 	case '~':
@@ -455,11 +468,14 @@ func (ip *inlineParser) delim(c byte, p *inl) bool {
 		push = push && n == 2
 	}
 	if push {
+		node := ip.addToken(p, start, ip.pos)
 		d := &delimiter{ch: c, count: n, orig: n, node: node, prev: ip.delims, canOpen: canOpen, canClose: canClose}
 		if ip.delims != nil {
 			ip.delims.next = d
 		}
 		ip.delims = d
+	} else {
+		ip.addText(p, start, ip.pos)
 	}
 	return true
 }
@@ -611,7 +627,7 @@ func (ip *inlineParser) openBracket(p *inl) bool {
 		return true
 	}
 	ip.pos++
-	ip.addBracket(ip.addText(p, start, start+1), start, false)
+	ip.addBracket(ip.addToken(p, start, start+1), start, false)
 	return true
 }
 
@@ -626,7 +642,7 @@ func (ip *inlineParser) bang(p *inl) bool {
 		return true
 	}
 	ip.pos += 2
-	ip.addBracket(ip.addText(p, start, start+2), start+1, true)
+	ip.addBracket(ip.addToken(p, start, start+2), start+1, true)
 	return true
 }
 
@@ -1016,23 +1032,32 @@ var (
 	escapeOrRef   = regexp.MustCompile("\\\\[!\"#$%&'()*+,./:;<=>?@[\\\\\\]^_`{|}~-]|&(?:#[xX][a-fA-F0-9]{1,6}|#[0-9]{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});")
 )
 
-func (ip *inlineParser) autolink(p *inl) bool {
-	rest := ip.text[ip.pos:]
-	mail := true
-	m := emailAutolink.FindStringIndex(rest)
-	if m == nil {
-		mail = false
-		if m = uriAutolink.FindStringIndex(rest); m == nil {
+func (ip *inlineParser) autolink(p *inl, gt int) bool {
+	start := ip.pos
+	hasAt, hasColon := false, false
+	for i := start + 1; i < gt; i++ {
+		c := ip.text[i]
+		if c <= 0x20 || c == '<' {
 			return false
 		}
+		if c == '@' {
+			hasAt = true
+		} else if c == ':' {
+			hasColon = true
+		}
 	}
-	start, end := ip.pos, ip.pos+m[1]
-	dest := ip.text[start+1 : end-1]
-	link := &inl{n: &Node{Kind: Link, Form: LinkAngle, Span: ip.span(start, end), Marks: []Span{ip.span(start, start+1), ip.span(end-1, end)}, Dest: dest, URL: ip.span(start+1, end-1)}}
+	end := gt + 1
+	cand := ip.text[start:end]
+	mail := hasAt && emailAutolink.FindStringIndex(cand) != nil
+	if !mail && (!hasColon || !isAlpha(cand[1]) || uriAutolink.FindStringIndex(cand) == nil) {
+		return false
+	}
+	dest := ip.text[start+1 : gt]
+	link := &inl{n: &Node{Kind: Link, Form: LinkAngle, Span: ip.span(start, end), Marks: []Span{ip.span(start, start+1), ip.span(gt, end)}, Dest: dest, URL: ip.span(start+1, gt)}}
 	if mail {
 		link.n.Dest = "mailto:" + dest
 	}
-	link.append(&inl{n: &Node{Kind: Text, Span: ip.span(start+1, end-1), Literal: dest}})
+	link.append(&inl{n: &Node{Kind: Text, Span: ip.span(start+1, gt), Literal: dest}})
 	p.append(link)
 	ip.pos = end
 	return true
