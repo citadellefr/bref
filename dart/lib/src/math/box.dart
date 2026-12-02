@@ -16,6 +16,8 @@ sealed class MathBox {
 
   /// Draws the box, the left end of its baseline at ([x], [y]).
   void paint(Canvas canvas, double x, double y);
+
+  void dispose() {}
 }
 
 /// Room left empty.
@@ -95,12 +97,20 @@ class TextBox extends MathBox {
         depth = paragraph.height - paragraph.alphabeticBaseline;
 
   final Paragraph paragraph;
+  var _disposed = false;
 
   @override
   final double width, height, depth;
 
   @override
   void paint(Canvas canvas, double x, double y) => canvas.drawParagraph(paragraph, Offset(x, y - height));
+
+  @override
+  void dispose() {
+    if (_disposed) return;
+    _disposed = true;
+    paragraph.dispose();
+  }
 }
 
 /// A box in a [GroupBox]: [dx] to the right and [up] above its baseline.
@@ -146,6 +156,13 @@ class GroupBox extends MathBox {
   void paint(Canvas canvas, double x, double y) {
     for (final c in children) {
       c.box.paint(canvas, x + c.dx, y - c.up);
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final c in children) {
+      c.box.dispose();
     }
   }
 }

@@ -1,11 +1,17 @@
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
+import 'package:bref/src/layout.dart';
+import 'package:bref/src/math/box.dart';
 import 'package:bref/src/math/font.dart';
 import 'package:bref/src/math/parse.dart';
 import 'package:bref/src/math/symbols.dart';
 import 'package:bref/src/math/typeset.dart';
+import 'package:bref/src/note_syntax.dart';
+import 'package:bref/src/note_text.dart';
+import 'package:bref/src/theme.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -233,6 +239,115 @@ void main() {
       final f = set(tex, display: k.isEven);
       expect(f.width.isFinite && f.height.isFinite && f.depth.isFinite, isTrue, reason: tex);
       expect(f.width, greaterThanOrEqualTo(0), reason: tex);
+      f.dispose();
     }
+  });
+
+  test('MathBox and Formula dispose their native paragraphs recursively', () {
+    ui.Paragraph makeParagraph(String text) {
+      final builder = ui.ParagraphBuilder(ui.ParagraphStyle(fontSize: 16))..addText(text);
+      return builder.build()..layout(const ui.ParagraphConstraints(width: double.infinity));
+    }
+
+    void paintFormula(Formula f) {
+      final recorder = ui.PictureRecorder();
+      f.paint(ui.Canvas(recorder), ui.Offset.zero);
+      recorder.endRecording().dispose();
+    }
+
+    final p1 = makeParagraph('你'), p2 = makeParagraph('好');
+    final tree = GroupBox.row([
+      const SpaceBox(4),
+      RuleBox(10, 1, 0, ui.Paint()),
+      FrameBox(10, 8, 2, 1, ui.Paint()),
+      TextBox(p1),
+      GroupBox.raised(TextBox(p2), 2),
+    ]);
+    expect(p1.debugDisposed, isFalse);
+    expect(p2.debugDisposed, isFalse);
+
+    tree.dispose();
+    expect(p1.debugDisposed, isTrue);
+    expect(p2.debugDisposed, isTrue);
+    // Calling dispose again is a safe no-op.
+    tree.dispose();
+
+    final formula = set(r'\frac{\text{你}}{\text{好}}');
+    paintFormula(formula);
+    formula.dispose();
+    formula.dispose();
+    expect(() => paintFormula(formula), throwsAssertionError);
+
+    final phantom = set(r'\phantom{\text{你}}x');
+    paintFormula(phantom);
+    phantom.dispose();
+  });
+
+  test('NoteLayout disposes evicted formulas and cleans up on restyle and dispose', () {
+    void paintFormula(Formula f) {
+      final recorder = ui.PictureRecorder();
+      f.paint(ui.Canvas(recorder), ui.Offset.zero);
+      recorder.endRecording().dispose();
+    }
+
+    final previousFont = MathFont.loaded;
+    MathFont.loaded = font;
+    addTearDown(() => MathFont.loaded = previousFont);
+
+    const theme = BrefTheme(
+      text: TextStyle(fontSize: 16, color: Color(0xFF000000)),
+      monospace: TextStyle(fontFamily: 'monospace'),
+      markup: Color(0xFF888888),
+      accent: Color(0xFF0000FF),
+      muted: Color(0xFF666666),
+      codeBackground: Color(0xFFEEEEEE),
+      highlight: Color(0xFFFFFF00),
+      selection: Color(0x440000FF),
+      caret: Color(0xFF000000),
+      peers: [Color(0xFFFF0000)],
+      tokens: [Color(0xFF000000), Color(0xFF000000), Color(0xFF000000), Color(0xFF000000), Color(0xFF000000)],
+      callouts: [Color(0xFF0000FF), Color(0xFF008888), Color(0xFFFF8800), Color(0xFFFF0000), Color(0xFF888888)],
+    );
+
+    final lines = <String>[
+      for (var i = 0; i < 500; i++) r'$\text{你}_' '$i\$',
+      r'$\text{你}_0$',
+      r'$\text{你}_{500}$',
+    ];
+    final text = NoteText('${lines.join('\n')}\n');
+    final syntax = NoteSyntax(text);
+    final layout = NoteLayout(text, syntax, theme: theme, scaler: TextScaler.noScaling, preview: true)..width = 400;
+
+    final f0 = layout.view(0).ornaments.single.formula!;
+    final f1 = layout.view(1).ornaments.single.formula!;
+    for (var i = 2; i < 500; i++) {
+      layout.view(i);
+    }
+    paintFormula(f0);
+    paintFormula(f1);
+
+    // Reusing formula 0 on line 500 promotes it to most-recently-used.
+    expect(layout.view(500).ornaments.single.formula, same(f0));
+
+    // Adding the 501st distinct formula evicts and disposes formula 1, keeping formula 0.
+    layout.view(501);
+    expect(() => paintFormula(f1), throwsAssertionError);
+    paintFormula(f0);
+
+    // Viewing line 1 again rebuilds a fresh formula rather than reusing the disposed one.
+    final f1Reloaded = layout.view(1).ornaments.single.formula!;
+    expect(f1Reloaded, isNot(same(f1)));
+    paintFormula(f1Reloaded);
+
+    // Restyling disposes previously cached formulas.
+    layout.scaler = const TextScaler.linear(1.25);
+    expect(() => paintFormula(f0), throwsAssertionError);
+    expect(() => paintFormula(f1Reloaded), throwsAssertionError);
+
+    // NoteLayout.dispose disposes all remaining cached formulas.
+    final fFinal = layout.view(0).ornaments.single.formula!;
+    paintFormula(fFinal);
+    layout.dispose();
+    expect(() => paintFormula(fFinal), throwsAssertionError);
   });
 }

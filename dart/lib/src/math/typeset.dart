@@ -23,6 +23,8 @@ class Formula {
 
   /// Draws the formula, its baseline starting at [origin].
   void paint(ui.Canvas canvas, ui.Offset origin) => _box.paint(canvas, origin.dx, origin.dy);
+
+  void dispose() => _box.dispose();
 }
 
 /// Lays out [tex] in [font] at [size], as a line of its own when [display],
@@ -202,7 +204,9 @@ class _Setter {
         return item;
       case Phantom():
         final box = row(n.body, s);
-        return _Item(SpaceBox(n.width ? box.width : 0, n.height ? box.height : 0, n.height ? box.depth : 0), Cls.ord);
+        final space = SpaceBox(n.width ? box.width : 0, n.height ? box.height : 0, n.height ? box.depth : 0);
+        box.dispose();
+        return _Item(space, Cls.ord);
       case Boxed():
         final box = row(n.body, s);
         final pad = 0.34 * _em(s);

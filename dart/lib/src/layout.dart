@@ -154,10 +154,10 @@ class NoteLayout extends ChangeNotifier {
 
   void _restyle() {
     _styles.clear();
-    _formulas.clear();
     _fold = null;
     _measureFont();
     _reset();
+    _clearFormulas();
     notifyListeners();
   }
 
@@ -303,7 +303,10 @@ class NoteLayout extends ChangeNotifier {
     final preview = previewed(i);
     final cached = _views[i];
     if (cached != null && cached.preview == preview) return cached;
-    cached?.dispose();
+    if (cached != null) {
+      cached.dispose();
+      _views[i] = null;
+    }
     final v = preview ? _previewView(i) : _writtenView(i);
     _views[i] = v;
     final height = v.height;
@@ -365,6 +368,8 @@ class NoteLayout extends ChangeNotifier {
     return _charts.putIfAbsent(source, () => ChartSpec.parse(source));
   }
 
+  static const _maxFormulas = 500;
+
   /// [tex] laid out, in the line or as on a line of its own, once the font
   /// of math is read; null until then, and for what is too long to be one.
   Formula? _formula(String tex, {required bool display, int heading = 0}) {
@@ -381,8 +386,18 @@ class NoteLayout extends ChangeNotifier {
       return null;
     }
     if (tex.length > _longestFormula) return null;
-    if (_formulas.length > 500) _formulas.clear();
-    return _formulas['${display ? 'D' : 'T'}$heading $tex'] ??= typeset(
+    final key = '${display ? 'D' : 'T'}$heading $tex';
+    final cached = _formulas.remove(key);
+    if (cached != null) {
+      _formulas[key] = cached;
+      return cached;
+    }
+    while (_formulas.length >= _maxFormulas) {
+      final evicted = _formulas.remove(_formulas.keys.first)!;
+      _dropFormula(evicted);
+      evicted.dispose();
+    }
+    return _formulas[key] = typeset(
       tex,
       font,
       size: _fontSize * _mathScale * (heading > 0 ? _theme.headings[heading - 1] : 1),
@@ -390,6 +405,35 @@ class NoteLayout extends ChangeNotifier {
       text: _theme.text,
       error: _theme.callouts[CalloutKind.danger.index],
     );
+  }
+
+  void _clearFormulas() {
+    for (final f in _formulas.values) {
+      f.dispose();
+    }
+    _formulas.clear();
+  }
+
+  void _dropFormula(Formula formula) {
+    for (var i = 0; i < _views.length; i++) {
+      final v = _views[i];
+      if (v != null && _usesFormula(v, formula)) {
+        v.dispose();
+        _views[i] = null;
+      }
+    }
+  }
+
+  static bool _usesFormula(LineView v, Formula formula) {
+    if (v is FigureView) {
+      final figure = v.figure;
+      return figure is _FormulaFigure && identical(figure.formula, formula);
+    }
+    if (v is TextView) {
+      final figure = v.below?.figure;
+      if (figure is _FormulaFigure && identical(figure.formula, formula)) return true;
+    }
+    return v.ornaments.any((o) => identical(o.formula, formula));
   }
 
   /// The line as it reads: its syntax hidden, its bullets, boxes, bars and
@@ -717,6 +761,8 @@ class NoteLayout extends ChangeNotifier {
     for (final v in _views) {
       v?.dispose();
     }
+    _views.clear();
+    _clearFormulas();
     super.dispose();
   }
 }
