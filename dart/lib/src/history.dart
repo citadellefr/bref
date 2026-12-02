@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:trame/trame.dart';
 
 import 'note_text.dart';
@@ -19,48 +21,200 @@ List<DiffLine> lineDiff(List<String> before, List<String> after) {
   while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] == after[after.length - 1 - tail]) {
     tail++;
   }
-  final a = before.sublist(head, before.length - tail);
-  final b = after.sublist(head, after.length - tail);
-  return [
-    for (final l in before.take(head)) (kind: DiffKind.same, text: l),
-    ..._middle(a, b),
-    for (final l in before.skip(before.length - tail)) (kind: DiffKind.same, text: l),
+  final ea = before.length - tail;
+  final eb = after.length - tail;
+  final out = <DiffLine>[
+    for (var i = 0; i < head; i++) (kind: DiffKind.same, text: before[i]),
   ];
+  _middle(before, head, ea, after, head, eb, out);
+  for (var i = ea; i < before.length; i++) {
+    out.add((kind: DiffKind.same, text: before[i]));
+  }
+  return out;
 }
 
 const _largest = 4000000;
 
-List<DiffLine> _middle(List<String> a, List<String> b) {
-  if (a.length * b.length > _largest) {
-    return [
-      for (final l in a) (kind: DiffKind.removed, text: l),
-      for (final l in b) (kind: DiffKind.added, text: l),
-    ];
-  }
-  // longest common subsequence, from the ends
-  final width = b.length + 1;
-  final lcs = List<int>.filled((a.length + 1) * width, 0);
-  for (var i = a.length - 1; i >= 0; i--) {
-    for (var j = b.length - 1; j >= 0; j--) {
-      lcs[i * width + j] = a[i] == b[j]
-          ? lcs[(i + 1) * width + j + 1] + 1
-          : (lcs[(i + 1) * width + j] >= lcs[i * width + j + 1] ? lcs[(i + 1) * width + j] : lcs[i * width + j + 1]);
+void _middle(List<String> a, int a0, int a1, List<String> b, int b0, int b1, List<DiffLine> out) {
+  final na = a1 - a0;
+  final nb = b1 - b0;
+  if (na == 0) {
+    for (var j = b0; j < b1; j++) {
+      out.add((kind: DiffKind.added, text: b[j]));
     }
+    return;
   }
-  final out = <DiffLine>[];
-  var i = 0, j = 0;
-  while (i < a.length || j < b.length) {
-    if (i < a.length && j < b.length && a[i] == b[j]) {
-      out.add((kind: DiffKind.same, text: a[i]));
-      i++;
-      j++;
-    } else if (i < a.length && (j == b.length || lcs[(i + 1) * width + j] >= lcs[i * width + j + 1])) {
-      out.add((kind: DiffKind.removed, text: a[i++]));
+  if (nb == 0) {
+    for (var i = a0; i < a1; i++) {
+      out.add((kind: DiffKind.removed, text: a[i]));
+    }
+    return;
+  }
+  if (na * nb > _largest) {
+    for (var i = a0; i < a1; i++) {
+      out.add((kind: DiffKind.removed, text: a[i]));
+    }
+    for (var j = b0; j < b1; j++) {
+      out.add((kind: DiffKind.added, text: b[j]));
+    }
+    return;
+  }
+  final width = (na < nb ? na : nb) + 1;
+  final top = Uint32List(width);
+  final bot = Uint32List(width);
+  _hirschberg(a, a0, a1, b, b0, b1, out, top, bot);
+}
+
+void _hirschberg(
+  List<String> a,
+  int a0,
+  int a1,
+  List<String> b,
+  int b0,
+  int b1,
+  List<DiffLine> out,
+  Uint32List top,
+  Uint32List bot,
+) {
+  while (a0 < a1 && b0 < b1 && a[a0] == b[b0]) {
+    out.add((kind: DiffKind.same, text: a[a0]));
+    a0++;
+    b0++;
+  }
+  var tail = 0;
+  while (a0 < a1 - tail && b0 < b1 - tail && a[a1 - 1 - tail] == b[b1 - 1 - tail]) {
+    tail++;
+  }
+  final ea = a1 - tail;
+  final eb = b1 - tail;
+  final na = ea - a0;
+  final nb = eb - b0;
+  if (na == 0) {
+    for (var j = b0; j < eb; j++) {
+      out.add((kind: DiffKind.added, text: b[j]));
+    }
+  } else if (nb == 0) {
+    for (var i = a0; i < ea; i++) {
+      out.add((kind: DiffKind.removed, text: a[i]));
+    }
+  } else if (na == 1) {
+    final line = a[a0];
+    var hit = -1;
+    for (var j = b0; j < eb; j++) {
+      if (b[j] == line) {
+        hit = j;
+        break;
+      }
+    }
+    if (hit < 0) {
+      out.add((kind: DiffKind.removed, text: line));
+      for (var j = b0; j < eb; j++) {
+        out.add((kind: DiffKind.added, text: b[j]));
+      }
     } else {
-      out.add((kind: DiffKind.added, text: b[j++]));
+      for (var j = b0; j < hit; j++) {
+        out.add((kind: DiffKind.added, text: b[j]));
+      }
+      out.add((kind: DiffKind.same, text: line));
+      for (var j = hit + 1; j < eb; j++) {
+        out.add((kind: DiffKind.added, text: b[j]));
+      }
+    }
+  } else if (nb == 1) {
+    final line = b[b0];
+    var hit = -1;
+    for (var i = a0; i < ea; i++) {
+      if (a[i] == line) {
+        hit = i;
+        break;
+      }
+    }
+    if (hit < 0) {
+      for (var i = a0; i < ea; i++) {
+        out.add((kind: DiffKind.removed, text: a[i]));
+      }
+      out.add((kind: DiffKind.added, text: line));
+    } else {
+      for (var i = a0; i < hit; i++) {
+        out.add((kind: DiffKind.removed, text: a[i]));
+      }
+      out.add((kind: DiffKind.same, text: line));
+      for (var i = hit + 1; i < ea; i++) {
+        out.add((kind: DiffKind.removed, text: a[i]));
+      }
+    }
+  } else if (na >= nb) {
+    final mid = a0 + (na >> 1);
+    _lcsForward(a, a0, mid, b, b0, eb, top);
+    _lcsBackward(a, mid, ea, b, b0, eb, bot);
+    var best = -1;
+    var split = 0;
+    for (var k = 0; k <= nb; k++) {
+      final sum = top[k] + bot[k];
+      if (sum > best) {
+        best = sum;
+        split = k;
+      }
+    }
+    _hirschberg(a, a0, mid, b, b0, b0 + split, out, top, bot);
+    _hirschberg(a, mid, ea, b, b0 + split, eb, out, top, bot);
+  } else {
+    final mid = b0 + (nb >> 1);
+    _lcsForward(b, b0, mid, a, a0, ea, top);
+    _lcsBackward(b, mid, eb, a, a0, ea, bot);
+    var best = -1;
+    var split = 0;
+    for (var k = 0; k <= na; k++) {
+      final sum = top[k] + bot[k];
+      if (sum >= best) {
+        best = sum;
+        split = k;
+      }
+    }
+    _hirschberg(a, a0, a0 + split, b, b0, mid, out, top, bot);
+    _hirschberg(a, a0 + split, ea, b, mid, eb, out, top, bot);
+  }
+  for (var i = ea; i < a1; i++) {
+    out.add((kind: DiffKind.same, text: a[i]));
+  }
+}
+
+void _lcsForward(List<String> first, int f0, int f1, List<String> second, int s0, int s1, Uint32List row) {
+  final m = s1 - s0;
+  row.fillRange(0, m + 1, 0);
+  for (var i = f0; i < f1; i++) {
+    final line = first[i];
+    var diag = 0;
+    for (var j = 1; j <= m; j++) {
+      final up = row[j];
+      if (line == second[s0 + j - 1]) {
+        row[j] = diag + 1;
+      } else {
+        final left = row[j - 1];
+        if (left > up) row[j] = left;
+      }
+      diag = up;
     }
   }
-  return out;
+}
+
+void _lcsBackward(List<String> first, int f0, int f1, List<String> second, int s0, int s1, Uint32List row) {
+  final m = s1 - s0;
+  row.fillRange(0, m + 1, 0);
+  for (var i = f1 - 1; i >= f0; i--) {
+    final line = first[i];
+    var diag = 0;
+    for (var j = m - 1; j >= 0; j--) {
+      final down = row[j];
+      if (line == second[s0 + j]) {
+        row[j] = diag + 1;
+      } else {
+        final right = row[j + 1];
+        if (right > down) row[j] = right;
+      }
+      diag = down;
+    }
+  }
 }
 
 /// The text of a file as the note's flow holds it: lines ended by "\n", and

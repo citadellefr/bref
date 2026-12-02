@@ -1,6 +1,7 @@
 import 'dart:ui' show TextRange;
 
 import 'package:bref/src/comments.dart';
+import 'package:bref/src/controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trame/testing.dart';
 import 'package:trame/trame.dart';
@@ -80,5 +81,45 @@ void main() {
     expect(threads().single.messages, hasLength(1));
     expect(session.deleteMessage(threads().single.messages.single.id), isTrue);
     expect(threads(), isEmpty);
+  });
+
+  test('BrefComments re-attaches a thread when undoing the deletion of its passage', () async {
+    await open('Hello wide world');
+    final comments = BrefComments(session);
+    addTearDown(comments.dispose);
+    var notifications = 0;
+    comments.addListener(() => notifications++);
+
+    final id = session.startThread(6, 10, 'Why?')!;
+    expect(comments.threads.single.id, id);
+    expect(comments.threads.single.orphan, isFalse);
+    expect(comments.threads.single.ranges, [const TextRange(start: 6, end: 10)]);
+
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    session.replaceText('body', 5, 11, '');
+    expect(comments.threads.single.orphan, isTrue);
+    expect(comments.threads.single.ranges, isEmpty);
+
+    notifications = 0;
+    session.undo();
+    expect(notifications, greaterThan(0));
+    expect(comments.threads.single.id, id);
+    expect(comments.threads.single.orphan, isFalse);
+    expect(comments.threads.single.ranges, [const TextRange(start: 6, end: 10)]);
+
+    session.redo();
+    expect(comments.threads.single.orphan, isTrue);
+    session.undo();
+    expect(comments.threads.single.ranges, [const TextRange(start: 6, end: 10)]);
+
+    // Partial deletion followed by undo also restores the full passage.
+    session.replaceText('body', 8, 10, '');
+    expect(comments.threads.single.ranges, [const TextRange(start: 6, end: 8)]);
+    session.undo();
+    expect(comments.threads.single.ranges, [const TextRange(start: 6, end: 10)]);
+
+    // Authored inserts without a comment anchor still shift ranges normally.
+    session.edit(Edit([Change.text('body', Delta()..insert('Oh. ', {'by': 'u1'}))]));
+    expect(comments.threads.single.ranges, [const TextRange(start: 10, end: 14)]);
   });
 }

@@ -28,44 +28,98 @@ class _HistoryPaneState extends State<HistoryPane> {
   NoteVersion? _picked;
   String? _text;
   Object? _readFailure;
+  String? _diffNow;
+  String? _diffText;
+  bool? _diffReadOnly;
+  List<DiffLine?> _diffLines = const [];
+  var _diffChanged = false;
 
   BrefStrings get _s => widget.strings;
+
+  String _now() => widget.session.document[noteBody]?.text?.text ?? '\n';
 
   @override
   void initState() {
     super.initState();
+    widget.session.addListener(_sessionChanged);
     _load();
   }
 
+  @override
+  void didUpdateWidget(HistoryPane old) {
+    super.didUpdateWidget(old);
+    if (old.session != widget.session) {
+      old.session.removeListener(_sessionChanged);
+      widget.session.addListener(_sessionChanged);
+      _clearDiff();
+    }
+    if (old.host != widget.host) {
+      _versions = null;
+      _failure = null;
+      _picked = null;
+      _text = null;
+      _readFailure = null;
+      _clearDiff();
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_sessionChanged);
+    super.dispose();
+  }
+
+  void _clearDiff() {
+    _diffNow = null;
+    _diffText = null;
+    _diffReadOnly = null;
+    _diffLines = const [];
+    _diffChanged = false;
+  }
+
+  void _sessionChanged() {
+    if (_picked == null || _text == null) return;
+    if (_now() == _diffNow && widget.session.readOnly == _diffReadOnly) return;
+    setState(() {});
+  }
+
   Future<void> _load() async {
-    setState(() => _failure = null);
+    final host = widget.host;
+    if (_failure != null) setState(() => _failure = null);
     try {
-      final versions = await widget.host.versions();
-      if (mounted) setState(() => _versions = versions);
+      final versions = await host.versions();
+      if (mounted && widget.host == host) setState(() => _versions = versions);
     } on Object catch (error) {
-      if (mounted) setState(() => _failure = error);
+      if (mounted && widget.host == host) setState(() => _failure = error);
     }
   }
 
   Future<void> _pick(NoteVersion version) async {
+    final host = widget.host;
     setState(() {
       _picked = version;
       _text = null;
       _readFailure = null;
+      _clearDiff();
     });
     try {
-      final text = await widget.host.version(version.id);
-      if (mounted && _picked == version) setState(() => _text = text);
+      final text = await host.version(version.id);
+      if (mounted && widget.host == host && _picked == version) setState(() => _text = text);
     } on Object catch (error) {
-      if (mounted && _picked == version) setState(() => _readFailure = error);
+      if (mounted && widget.host == host && _picked == version) setState(() => _readFailure = error);
     }
   }
 
   void _restore() {
     final text = _text;
     if (text == null) return;
+    setState(() {
+      _picked = null;
+      _text = null;
+      _clearDiff();
+    });
     widget.session.restoreText(text);
-    setState(() => _picked = null);
   }
 
   @override
@@ -80,7 +134,16 @@ class _HistoryPaneState extends State<HistoryPane> {
             padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
             child: Row(children: [
               if (_picked != null)
-                IconButton(iconSize: 18, tooltip: _s.close, onPressed: () => setState(() => _picked = null), icon: const Icon(Icons.arrow_back)),
+                IconButton(
+                  iconSize: 18,
+                  tooltip: _s.close,
+                  onPressed: () => setState(() {
+                    _picked = null;
+                    _text = null;
+                    _clearDiff();
+                  }),
+                  icon: const Icon(Icons.arrow_back),
+                ),
               Icon(Icons.history, size: 18, color: theme.colorScheme.primary),
               const SizedBox(width: 8),
               Expanded(child: Text(_picked == null ? _s.history : _s.date(_picked!.at), style: theme.textTheme.titleSmall)),
@@ -127,16 +190,29 @@ class _HistoryPaneState extends State<HistoryPane> {
     if (_readFailure != null) return _message(theme, '$_readFailure', retry: () => _pick(_picked!));
     final text = _text;
     if (text == null) return const Center(child: CircularProgressIndicator());
-    final now = widget.session.document[noteBody]?.text?.text ?? '\n';
-    final diff = lineDiff(now.substring(0, now.length - 1).split('\n'), flowOf(text).substring(0, flowOf(text).length - 1).split('\n'));
-    final changed = diff.any((l) => l.kind != DiffKind.same);
+    final now = _now();
+    if (now != _diffNow || text != _diffText) {
+      final before = now.endsWith('\n') ? now.substring(0, now.length - 1) : now;
+      final then = flowOf(text);
+      final diff = lineDiff(before.split('\n'), then.substring(0, then.length - 1).split('\n'));
+      _diffNow = now;
+      _diffText = text;
+      _diffChanged = diff.any((l) => l.kind != DiffKind.same);
+      _diffLines = _diffChanged ? _context(diff) : const [];
+    }
+    _diffReadOnly = widget.session.readOnly;
+    final lines = _diffLines;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Expanded(
-        child: !changed
+        child: !_diffChanged
             ? _message(theme, _s.noChanges)
-            : ListView(padding: const EdgeInsets.all(8), children: [for (final l in _context(diff)) _line(theme, l)]),
+            : ListView.builder(
+                padding: const EdgeInsets.all(8),
+                itemCount: lines.length,
+                itemBuilder: (context, i) => _line(theme, lines[i]),
+              ),
       ),
-      if (changed && !widget.session.readOnly)
+      if (_diffChanged && !widget.session.readOnly)
         Padding(
           padding: const EdgeInsets.all(8),
           child: FilledButton.icon(onPressed: _restore, icon: const Icon(Icons.restore, size: 18), label: Text(_s.restore)),

@@ -27,6 +27,7 @@ class _CommentsPaneState extends State<CommentsPane> {
   final _editing = TextEditingController();
   final _draftFocus = FocusNode();
   final _keys = <String, GlobalKey>{};
+  final _replyDrafts = <String, String>{};
   String? _edited;
   String? _opened;
   var _drafting = false;
@@ -52,6 +53,13 @@ class _CommentsPaneState extends State<CommentsPane> {
     if (old.comments != _comments) {
       old.comments.removeListener(_changed);
       _comments.addListener(_changed);
+      _keys.clear();
+      _replyDrafts.clear();
+      _draft.clear();
+      _reply.clear();
+      _edited = null;
+      _opened = _comments.selected;
+      _drafting = _comments.draft != null;
     }
   }
 
@@ -72,9 +80,22 @@ class _CommentsPaneState extends State<CommentsPane> {
       _draftFocus.requestFocus();
     }
     _drafting = drafting;
+    final active = {for (final t in _comments.threads) t.id};
+    _keys.removeWhere((id, _) => !active.contains(id));
+    _replyDrafts.removeWhere((id, _) => !active.contains(id));
     if (_comments.selected != _opened) {
+      if (_opened case final prev? when active.contains(prev)) {
+        if (_reply.text.isEmpty) {
+          _replyDrafts.remove(prev);
+        } else {
+          _replyDrafts[prev] = _reply.text;
+        }
+      }
       _opened = _comments.selected;
-      _reply.clear();
+      final saved = _opened == null ? '' : _replyDrafts[_opened] ?? '';
+      _reply.value = saved.isEmpty
+          ? TextEditingValue.empty
+          : TextEditingValue(text: saved, selection: TextSelection.collapsed(offset: saved.length));
       final key = _keys[_opened];
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final context = key?.currentContext;
@@ -94,7 +115,10 @@ class _CommentsPaneState extends State<CommentsPane> {
   void _sendReply(CommentThread thread) {
     final text = _reply.text.trim();
     if (text.isEmpty) return;
-    if (_comments.session.reply(thread.id, text)) _reply.clear();
+    if (_comments.session.reply(thread.id, text)) {
+      _replyDrafts.remove(thread.id);
+      if (_opened == thread.id) _reply.clear();
+    }
   }
 
   void _saveEditing(CommentMessage m) {

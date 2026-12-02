@@ -88,7 +88,7 @@ class BrefComments extends ChangeNotifier {
     for (final c in edit.changes) {
       if (c.id != noteBody) {
         rescan = true;
-      } else if (c.kind != ChangeKind.text || c.text!.ops.any((op) => op.attributes != null && !op.isInsert)) {
+      } else if (c.kind != ChangeKind.text || c.text!.ops.any(_touchesMark)) {
         rescan = true;
       }
     }
@@ -112,6 +112,12 @@ class BrefComments extends ChangeNotifier {
       if (_draft case final d?) _draft = _follow([d], delta).firstOrNull ?? TextRange.collapsed(d.start);
     }
     if (moved) notifyListeners();
+  }
+
+  static bool _touchesMark(Op op) {
+    final attrs = op.attributes;
+    if (attrs == null) return false;
+    return !op.isInsert || attrs.keys.any((k) => k.startsWith('c.'));
   }
 
   /// Where [ranges] are after [delta]: text inserted at an edge is outside.
