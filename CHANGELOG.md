@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.11.0 — 2026-12-02
+
+- Go: `ReadMeta` and comment reconciliation strictly validate and clamp offsets,
+  UTF-16 surrogates, and thread/message IDs so malformed metadata cannot panic,
+  and `comment()` enforces generous caps on threads, messages, and anchors.
+  Rejected edits no longer credit their author to `OnSave`, and saving without
+  body changes skips re-parsing Markdown for `OnLinks`.
+- Go (`md`): `safeURL` strips spaces and ASCII control characters before
+  checking schemes and restricts `data:` to well-formed PNG/GIF/JPEG/WebP
+  images; pathological unclosed HTML comments now parse in linear time without
+  changing the AST.
+- Dart: word navigation (`wordAt`, `nextWord`, `previousWord`) handles UTF-16
+  surrogate pairs without splitting emojis or non-BMP math symbols; `HostCache`
+  bounds pictures and labels with LRU eviction, retries transient failures, and
+  reloads pictures on `ImageConfiguration` (`devicePixelRatio`) changes; math
+  formulas dispose their native `ui.Paragraph` resources on eviction and layout
+  disposal.
+- Dart: undoing the deletion of a commented passage re-attaches its thread;
+  `CommentsPane` keeps per-thread reply drafts across switches and purges
+  deleted keys; `HistoryPane` follows live edits (`didUpdateWidget`,
+  `ListView.builder`) and `lineDiff` runs in linear space.
+- Dart: external `session.undo()`/`redo()`/`restoreText` reposition the caret
+  and publish selection; `Cut` avoids clipboard race conditions; the IME
+  window stays bounded on `Ctrl+A`; multi-delta input with newlines,
+  synchronous `Command.answer` errors, `didUpdateWidget` (`session`, `focusNode`,
+  `theme`), `MentionMenu` scroll dismissal, touch handle auto-scroll/follow/context
+  menu, and hidden-line peer carets are hardened.
+
 ## 0.10.2 — 2026-11-11
 
 - trame 0.5.1: a Dart session that was disposed no longer starts its
