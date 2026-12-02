@@ -7,6 +7,9 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 ### bref.go
 - **m2** (à_revérifier) (dormante : jamais utile, 0/8) Tests dans bref (Dart et Go) — Dart : créer une fois `/data/tmp/app-env.sh` via `TMPDIR=/data/tmp nix-shell /home/me/Code/Citadelle/app/shell.nix --run 'export -p' > /data/tmp/app-env.sh`, puis lancer `cd dart && bash -c '. /data/tmp/app-env.sh; export TMPDIR=/data/tmp; flutter analyze && flutter test test/<fichier>.dart'`. Go : toujours `GOWORK=off go vet . ./md` et `GOWORK=off go test -race . ./md` (lister `. ./md` et `test/<fichier>.dart` explicitement pour rester compatible avec test_guard). — _orchestra_
 
+### dart/lib/src/editor.dart
+- **m13** BrefEditor distingue ses propres édits (_local autour de _edit/_replaceAll), les édits distants (flux synchrone _session.authored -> _remoteEdit) et les édits locaux externes (session.undo/redo/restoreText résolus dans _sessionChanged via _pending) ; _pending n'est posé que si le texte de noteBody a effectivement changé (splice != null), évitant tout _select intempestif sur les édits d'attributs seuls ou de fils de commentaires. — _ag6, t6_
+
 ## piège
 
 ### bref.go
