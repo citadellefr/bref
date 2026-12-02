@@ -8,6 +8,7 @@ import 'package:bref/src/line_view.dart';
 import 'package:bref/src/render.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trame/testing.dart';
@@ -36,34 +37,54 @@ class Keyboard {
     return (call.arguments as List<Object?>)[0]! as int;
   }
 
-  Future<void> _send(int start, int end, String text) async {
-    final old = value;
+  Map<String, dynamic> _deltaJson(String oldText, int start, int end, String text, {int? base, int? extent}) {
     final caret = start + text.length;
-    final json = {
-      'oldText': old.text,
+    return {
+      'oldText': oldText,
       'deltaText': text,
       'deltaStart': start,
       'deltaEnd': end,
-      'selectionBase': caret,
-      'selectionExtent': caret,
+      'selectionBase': base ?? caret,
+      'selectionExtent': extent ?? caret,
       'selectionAffinity': 'TextAffinity.downstream',
       'selectionIsDirectional': false,
       'composingBase': -1,
       'composingEnd': -1,
     };
-    _value = TextEditingDelta.fromJSON(json).apply(old);
+  }
+
+  Future<void> sendDeltas(List<Map<String, dynamic>> deltas) async {
+    var current = value;
+    for (final json in deltas) {
+      current = TextEditingDelta.fromJSON(json).apply(current);
+    }
+    _value = current;
     await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
       SystemChannels.textInput.name,
       SystemChannels.textInput.codec.encodeMethodCall(
         MethodCall('TextInputClient.updateEditingStateWithDeltas', [
           _client,
-          {
-            'deltas': [json],
-          },
+          {'deltas': deltas},
         ]),
       ),
       (_) {},
     );
+  }
+
+  Future<void> sendValue(TextEditingValue next) async {
+    _value = next;
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      SystemChannels.textInput.name,
+      SystemChannels.textInput.codec.encodeMethodCall(
+        MethodCall('TextInputClient.updateEditingState', [_client, next.toJSON()]),
+      ),
+      (_) {},
+    );
+  }
+
+  Future<void> _send(int start, int end, String text) {
+    final old = value;
+    return sendDeltas([_deltaJson(old.text, start, end, text)]);
   }
 
   Future<void> type(String text) {
@@ -723,6 +744,542 @@ void main() {
     expect(note(tester).caretRect(12).left, note(tester).caretRect(25).left);
     await finish(tester);
   });
+
+  testWidgets('external session.undo, session.redo and restoreText reposition caret and publish selection', (tester) async {
+    await pumpEditor(tester, 'hello world');
+    final keyboard = Keyboard(tester);
+    await key(tester, LogicalKeyboardKey.end);
+    await keyboard.type('!');
+    await settle(tester);
+    expect(hub.text, 'hello world!');
+
+    await key(tester, LogicalKeyboardKey.home);
+    expect(marks(tester).extent, 0);
+
+    mine.undo();
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    expect(hub.text, 'hello world');
+    expect((marks(tester).base, marks(tester).extent), (11, 11));
+    expect(theirs.peers.single.selection, const DocSelection.collapsed(noteBody, 11));
+
+    await key(tester, LogicalKeyboardKey.home);
+    expect(marks(tester).extent, 0);
+
+    mine.redo();
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    expect(hub.text, 'hello world!');
+    expect((marks(tester).base, marks(tester).extent), (12, 12));
+    expect(theirs.peers.single.selection, const DocSelection.collapsed(noteBody, 12));
+
+    await key(tester, LogicalKeyboardKey.home);
+    expect(marks(tester).extent, 0);
+
+    mine.restoreText('hello bref!');
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    expect(hub.text, 'hello bref!');
+    expect((marks(tester).base, marks(tester).extent), (10, 10));
+    expect(theirs.peers.single.selection, const DocSelection.collapsed(noteBody, 10));
+
+    // Remote edit still shifts the caret without jumping to the remote change
+    theirs.replace(0, 0, '>> ');
+    await settle(tester);
+    expect((marks(tester).base, marks(tester).extent), (13, 13));
+    await finish(tester);
+  });
+
+  testWidgets('cut deletes synchronously before Clipboard.setData completes', (tester) async {
+    String? copied;
+    var pending = Completer<void>();
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') {
+        copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+        await pending.future;
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    await pumpEditor(tester, 'alpha beta gamma');
+    await key(tester, LogicalKeyboardKey.arrowRight, control: true);
+    await key(tester, LogicalKeyboardKey.arrowRight, control: true, shift: true);
+    expect((marks(tester).start, marks(tester).end), (5, 10));
+
+    await key(tester, LogicalKeyboardKey.keyX, control: true);
+    await settle(tester);
+    expect(copied, ' beta');
+    expect(hub.text, 'alpha gamma');
+    expect((marks(tester).base, marks(tester).extent), (5, 5));
+
+    // Moving the caret and receiving a remote edit during await must not delete anything else
+    await key(tester, LogicalKeyboardKey.end);
+    theirs.replace(0, 0, '>> ');
+    await settle(tester);
+    pending.complete();
+    await tester.pump();
+    await settle(tester);
+    expect(hub.text, '>> alpha gamma');
+
+    // Disposing the editor during await must not throw or corrupt state
+    pending = Completer<void>();
+    await key(tester, LogicalKeyboardKey.home);
+    await key(tester, LogicalKeyboardKey.arrowRight, control: true, shift: true);
+    await key(tester, LogicalKeyboardKey.keyX, control: true);
+    await settle(tester);
+    expect(copied, '>>');
+    expect(hub.text, ' alpha gamma');
+    await finish(tester);
+    pending.complete();
+    await tester.pump();
+    expect(hub.text, ' alpha gamma');
+  });
+
+  testWidgets('Ctrl+A on a long note bounds the IME window and preserves typing, Backspace, Delete, Copy and Cut', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    final long = '${'a' * 3999}😀${'b' * 6000}';
+    await pumpEditor(tester, long);
+    final keyboard = Keyboard(tester);
+
+    await key(tester, LogicalKeyboardKey.keyA, control: true);
+    expect((marks(tester).start, marks(tester).end), (0, long.length));
+    expect(keyboard.value.text.length, lessThanOrEqualTo(4000));
+    expect(keyboard.value.text.length, 3999, reason: 'does not split UTF-16 surrogate pair at window end');
+    expect(keyboard.value.selection, const TextSelection(baseOffset: 0, extentOffset: 3999));
+
+    // Platform echoing back the truncated selection must not shrink document selection
+    await keyboard.sendDeltas([
+      {
+        'oldText': keyboard.value.text,
+        'deltaText': '',
+        'deltaStart': -1,
+        'deltaEnd': -1,
+        'selectionBase': 0,
+        'selectionExtent': 3999,
+        'selectionAffinity': 'TextAffinity.upstream',
+        'selectionIsDirectional': true,
+        'composingBase': -1,
+        'composingEnd': -1,
+      },
+    ]);
+    await tester.pump();
+    expect((marks(tester).start, marks(tester).end), (0, long.length));
+
+    // Copy copies full text
+    await key(tester, LogicalKeyboardKey.keyC, control: true);
+    expect(copied, long);
+
+    // IME typing replaces full note
+    await keyboard.type('Z');
+    await settle(tester);
+    expect(hub.text, 'Z');
+
+    // Undo, Ctrl+A, IME Backspace clears full note
+    mine.undo();
+    await settle(tester);
+    expect(hub.text, long);
+    await key(tester, LogicalKeyboardKey.keyA, control: true);
+    await keyboard.backspace();
+    await settle(tester);
+    expect(hub.text, '');
+
+    // Undo, Ctrl+A, Delete key clears full note
+    mine.undo();
+    await settle(tester);
+    await key(tester, LogicalKeyboardKey.keyA, control: true);
+    await key(tester, LogicalKeyboardKey.delete);
+    await settle(tester);
+    expect(hub.text, '');
+
+    // Undo, Ctrl+A, Cut copies and clears full note
+    mine.undo();
+    await settle(tester);
+    copied = null;
+    await key(tester, LogicalKeyboardKey.keyA, control: true);
+    await key(tester, LogicalKeyboardKey.keyX, control: true);
+    await settle(tester);
+    expect(copied, long);
+    expect(hub.text, '');
+    await finish(tester);
+  });
+
+  testWidgets('multi-delta batch with newline updates platform state and applies following deltas', (tester) async {
+    await pumpEditor(tester, '- un');
+    final keyboard = Keyboard(tester);
+    await key(tester, LogicalKeyboardKey.end);
+    expect(keyboard.value.text, '- un');
+
+    await keyboard.sendDeltas([
+      keyboard._deltaJson('- un', 4, 4, '\n'),
+      keyboard._deltaJson('- un\n', 5, 5, 'deux'),
+    ]);
+    await settle(tester);
+    expect(hub.text, '- un\n- deux');
+    expect((marks(tester).base, marks(tester).extent), (11, 11));
+    expect(keyboard.value.text, '- un\n- deux');
+    expect(keyboard.value.selection, const TextSelection.collapsed(offset: 11));
+
+    // Plain multi-delta batch with newline between text insertions
+    await key(tester, LogicalKeyboardKey.keyA, control: true);
+    await keyboard.type('a');
+    await settle(tester);
+    await keyboard.sendDeltas([
+      keyboard._deltaJson('a', 1, 1, 'b'),
+      keyboard._deltaJson('ab', 2, 2, '\n'),
+      keyboard._deltaJson('ab\n', 3, 3, 'c'),
+    ]);
+    await settle(tester);
+    expect(hub.text, 'ab\nc');
+    expect((marks(tester).base, marks(tester).extent), (4, 4));
+    await finish(tester);
+  });
+
+  testWidgets('updateEditingValue handles non-delta platform updates', (tester) async {
+    await pumpEditor(tester, 'hello');
+    final keyboard = Keyboard(tester);
+    await key(tester, LogicalKeyboardKey.end);
+
+    await keyboard.sendValue(const TextEditingValue(text: 'hello!', selection: TextSelection.collapsed(offset: 6)));
+    await settle(tester);
+    expect(hub.text, 'hello!');
+    expect(marks(tester).extent, 6);
+
+    await keyboard.sendValue(const TextEditingValue(text: 'hell!', selection: TextSelection.collapsed(offset: 4)));
+    await settle(tester);
+    expect(hub.text, 'hell!');
+    expect(marks(tester).extent, 4);
+
+    await keyboard.sendValue(const TextEditingValue(text: 'help!', selection: TextSelection.collapsed(offset: 4)));
+    await settle(tester);
+    expect(hub.text, 'help!');
+
+    await keyboard.sendValue(const TextEditingValue(text: 'help!', selection: TextSelection(baseOffset: 1, extentOffset: 3)));
+    await tester.pump();
+    expect((marks(tester).base, marks(tester).extent), (1, 3));
+
+    // Surrogate replacement does not split UTF-16 pair
+    await keyboard.sendValue(const TextEditingValue(text: '😀', selection: TextSelection.collapsed(offset: 2)));
+    await settle(tester);
+    expect(hub.text, '😀');
+    await keyboard.sendValue(const TextEditingValue(text: '😁', selection: TextSelection.collapsed(offset: 2)));
+    await settle(tester);
+    expect(hub.text, '😁');
+
+    // Non-delta replacement over a Ctrl+A truncated long note replaces full text
+    final long = 'a' * 5000;
+    mine.restoreText(long);
+    await settle(tester);
+    await key(tester, LogicalKeyboardKey.keyA, control: true);
+    await keyboard.sendValue(const TextEditingValue(text: 'a', selection: TextSelection.collapsed(offset: 1)));
+    await settle(tester);
+    expect(hub.text, 'a');
+    await finish(tester);
+  });
+
+  testWidgets('synchronous exception in Command.answer resets asking state without locking editor', (tester) async {
+    final host = _Host()..throwOnAnswer = true;
+    final editor = GlobalKey<BrefEditorState>();
+    await pumpEditor(tester, '', host: host, key: editor);
+    final keyboard = Keyboard(tester);
+
+    await keyboard.type('@');
+    await keyboard.type('assistant hello');
+    await tester.pump();
+    expect(find.text('Ask'), findsOneWidget);
+
+    await key(tester, LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(editor.currentState!.answering, isFalse);
+    expect(find.text('Thinking…'), findsNothing);
+
+    await keyboard.type('?');
+    await settle(tester);
+    expect(hub.text, '@assistant hello?');
+    await finish(tester);
+  });
+
+  testWidgets('didUpdateWidget reconciles session, focusNode and theme reset to null', (tester) async {
+    final hub1 = FakeHub('first note text');
+    final hub2 = FakeHub('second note text');
+    final s1 = DocSession(hub1.connect)..start();
+    final s2 = DocSession(hub2.connect)..start();
+    final f1 = FocusNode();
+    final f2 = FocusNode();
+    addTearDown(s1.dispose);
+    addTearDown(s2.dispose);
+    addTearDown(f1.dispose);
+    addTearDown(f2.dispose);
+
+    late BrefTheme ambient;
+    var session = s1;
+    var focus = f1;
+    var useCustomTheme = true;
+    late StateSetter rebuild;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) {
+              rebuild = setState;
+              ambient = BrefTheme.of(context);
+              final custom = BrefTheme(
+                text: ambient.text.copyWith(fontSize: 28),
+                monospace: ambient.monospace,
+                markup: ambient.markup,
+                accent: Colors.purple,
+                muted: ambient.muted,
+                codeBackground: ambient.codeBackground,
+                highlight: ambient.highlight,
+                selection: ambient.selection,
+                caret: Colors.purple,
+                peers: ambient.peers,
+                tokens: ambient.tokens,
+                callouts: ambient.callouts,
+              );
+              return BrefEditor(session: session, focusNode: focus, theme: useCustomTheme ? custom : null);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(hub1.settle);
+    await tester.runAsync(hub2.settle);
+    await tester.pump();
+
+    // Move caret into s1 while focused on f1
+    f1.requestFocus();
+    await tester.pump();
+    expect(marks(tester).caret, isTrue);
+    await key(tester, LogicalKeyboardKey.end);
+    expect(marks(tester).extent, 15);
+    expect(tester.widget<NoteViewport>(find.byType(NoteViewport)).layout.theme.caret, Colors.purple);
+
+    // Swap session: _marks resets to 0 and edits apply to the new session
+    rebuild(() => session = s2);
+    await tester.pump();
+    expect((marks(tester).base, marks(tester).extent), (0, 0));
+    await Keyboard(tester).type('X');
+    await tester.runAsync(hub2.settle);
+    await tester.pump();
+    expect(hub2.text, 'Xsecond note text');
+    expect(hub1.text, 'first note text');
+
+    // Swap focusNode to unfocused f2: _focusChanged reconciles caret off and detaches f1
+    rebuild(() => focus = f2);
+    await tester.pump();
+    expect(marks(tester).caret, isFalse);
+    f2.requestFocus();
+    await tester.pump();
+    expect(marks(tester).caret, isTrue);
+
+    // Swap theme to null on the same BrefEditorState: layout reverts to BrefTheme.of(context)
+    rebuild(() => useCustomTheme = false);
+    await tester.pump();
+    expect(tester.widget<NoteViewport>(find.byType(NoteViewport)).layout.theme.caret, ambient.caret);
+    expect(tester.widget<NoteViewport>(find.byType(NoteViewport)).layout.theme.text.fontSize, ambient.text.fontSize);
+
+    await finish(tester);
+  });
+
+  testWidgets('mention menu closes when its anchor scrolls out of the viewport', (tester) async {
+    final text = [for (var i = 0; i < 120; i++) 'Line $i'].join('\n');
+    await pumpEditor(tester, text, host: _Host());
+    final keyboard = Keyboard(tester);
+    final position = tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+    // @ menu on line 0 closes when scrolled past the top edge
+    await key(tester, LogicalKeyboardKey.end);
+    await keyboard.type(' ');
+    await keyboard.type('@');
+    await tester.pump();
+    expect(find.text('@Alice'), findsOneWidget);
+
+    position.jumpTo(5);
+    await tester.pump();
+    expect(find.text('@Alice'), findsOneWidget, reason: 'anchor still visible');
+
+    position.jumpTo(400);
+    await tester.pump();
+    expect(find.text('@Alice'), findsNothing);
+
+    // / menu on the last line closes when scrolled past the bottom edge
+    await key(tester, LogicalKeyboardKey.end, control: true);
+    await keyboard.type(' ');
+    await keyboard.type('/');
+    await tester.pump();
+    expect(find.text('Table'), findsOneWidget);
+
+    position.jumpTo(0);
+    await tester.pump();
+    expect(find.text('Table'), findsNothing);
+    await finish(tester);
+  });
+
+  testWidgets('dragging a selection handle hides context menu and auto-scrolls near viewport edges', (tester) async {
+    final text = [for (var i = 0; i < 120; i++) 'word$i alpha beta'].join('\n');
+    await pumpEditor(tester, text);
+    final render = note(tester);
+    final position = tester.state<ScrollableState>(find.byType(Scrollable)).position;
+
+    await tester.longPressAt(render.localToGlobal(render.caretRect(2).center));
+    await tester.pumpAndSettle();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsOneWidget);
+    final handles = find.descendant(of: find.byType(SelectionHandles), matching: find.byType(Positioned));
+    expect(handles, findsNWidgets(2));
+
+    // Starting handle drag immediately dismisses context menu
+    final down = await tester.startGesture(tester.getCenter(handles.last));
+    await tester.pump();
+    expect(find.byType(AdaptiveTextSelectionToolbar), findsNothing);
+
+    // Dragging right handle near bottom edge auto-scrolls down and extends selection
+    final nearBottom = render.localToGlobal(Offset(80, render.size.height - 8));
+    await down.moveTo(nearBottom);
+    await tester.pump();
+    final scrollBeforeDown = position.pixels;
+    final endBeforeDown = marks(tester).end;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(position.pixels, greaterThan(scrollBeforeDown));
+    expect(marks(tester).end, greaterThan(endBeforeDown));
+    await down.up();
+    await tester.pump();
+
+    // Auto-scroll stops once released
+    final afterRelease = position.pixels;
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(position.pixels, afterRelease);
+
+    // Scroll to middle, long press a visible word, drag left handle near top edge to auto-scroll up
+    position.jumpTo(600);
+    await tester.pump();
+    final midOffset = render.offsetAt(const Offset(60, 200));
+    await tester.longPressAt(render.localToGlobal(render.caretRect(midOffset).center));
+    await tester.pumpAndSettle();
+    final up = await tester.startGesture(tester.getCenter(handles.first));
+    await tester.pump();
+    await up.moveTo(render.localToGlobal(const Offset(80, 6)));
+    await tester.pump();
+    final scrollBeforeUp = position.pixels;
+    final startBeforeUp = marks(tester).start;
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    expect(position.pixels, lessThan(scrollBeforeUp));
+    expect(marks(tester).start, lessThan(startBeforeUp));
+    await up.up();
+    await tester.pump();
+    await finish(tester);
+  });
+
+  testWidgets('peer caret on hidden table delimiter or figure line paints no tag', (tester) async {
+    Future<({List<RRect> tags, List<Rect> carets})> paintPeer(RenderNote render, Color peerColor) async {
+      final recorder = ui.PictureRecorder();
+      final spy = _SpyCanvas(Canvas(recorder));
+      render.paint(_RecordingPaintingContext(spy), Offset.zero);
+      recorder.endRecording().dispose();
+      final argb = peerColor.toARGB32();
+      return (
+        tags: [for (final (r, c) in spy.rrects) if (c.toARGB32() == argb) r],
+        carets: [for (final (r, c) in spy.rects) if (c.toARGB32() == argb) r],
+      );
+    }
+
+    // Hidden GridRowView delimiter line
+    await pumpEditor(tester, '| a | b |\n|---|---|\n| c | d |\n\nfin');
+    await key(tester, LogicalKeyboardKey.end, control: true);
+    final render = note(tester);
+    final layout = tester.widget<NoteViewport>(find.byType(NoteViewport)).layout;
+    expect(layout.caretRect(12).isEmpty, isTrue);
+
+    theirs.select(const DocSelection.collapsed(noteBody, 12));
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    final peer = marks(tester).peers.single;
+    final peerColor = layout.theme.peer(peer.sid);
+    expect(peer.extent, 12);
+
+    var painted = await paintPeer(render, peerColor);
+    expect(painted.tags, isEmpty);
+    expect(painted.carets, isEmpty);
+
+    // Moving peer to visible line paints both caret and name tag
+    theirs.select(const DocSelection.collapsed(noteBody, 2));
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    expect(marks(tester).peers.single.extent, 2);
+    painted = await paintPeer(render, peerColor);
+    expect(painted.tags, hasLength(1));
+    expect(painted.carets, hasLength(1));
+    await finish(tester);
+
+    // Hidden FigureView line inside a chart block
+    const chartDoc = '```chart\ntype: bar\n| A | B |\n|---|---|\n| x | 1 |\n```\n\nfin';
+    await pumpEditor(tester, chartDoc);
+    await key(tester, LogicalKeyboardKey.end, control: true);
+    final chartRender = note(tester);
+    final chartLayout = tester.widget<NoteViewport>(find.byType(NoteViewport)).layout;
+    final hiddenOffset = chartLayout.text.lineStart(2);
+    expect(chartLayout.view(2), isA<FigureView>());
+    expect(chartLayout.caretRect(hiddenOffset).isEmpty, isTrue);
+
+    theirs.select(DocSelection.collapsed(noteBody, hiddenOffset));
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    final chartPeer = marks(tester).peers.single;
+    final chartPeerColor = chartLayout.theme.peer(chartPeer.sid);
+
+    painted = await paintPeer(chartRender, chartPeerColor);
+    expect(painted.tags, isEmpty);
+    expect(painted.carets, isEmpty);
+
+    theirs.select(const DocSelection.collapsed(noteBody, 0));
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    painted = await paintPeer(chartRender, chartPeerColor);
+    expect(painted.tags, hasLength(1));
+    expect(painted.carets, hasLength(1));
+    await finish(tester);
+  });
+}
+
+class _RecordingPaintingContext extends PaintingContext {
+  _RecordingPaintingContext(this.canvas) : super(ContainerLayer(), const Rect.fromLTWH(0, 0, 1000, 1000));
+
+  @override
+  final Canvas canvas;
+}
+
+class _SpyCanvas implements Canvas {
+  _SpyCanvas(this._inner);
+
+  final Canvas _inner;
+  final rrects = <(RRect, Color)>[];
+  final rects = <(Rect, Color)>[];
+
+  @override
+  void drawRRect(RRect rrect, Paint paint) {
+    rrects.add((rrect, paint.color));
+    _inner.drawRRect(rrect, paint);
+  }
+
+  @override
+  void drawRect(Rect rect, Paint paint) {
+    rects.add((rect, paint.color));
+    _inner.drawRect(rect, paint);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
 }
 
 /// A picture of [width] by [height] pixels, as a PNG.
@@ -763,6 +1320,7 @@ class _Host extends BrefHost {
   }
 
   var failing = false;
+  var throwOnAnswer = false;
   final asked = <(String, String, String)>[];
   var answers = StreamController<Answer>();
 
@@ -782,6 +1340,7 @@ class _Host extends BrefHost {
     Command(
       'assistant',
       answer: (question, {required before, required after}) {
+        if (throwOnAnswer) throw StateError('sync failure');
         asked.add((question, before, after));
         unawaited(answers.close());
         return (answers = StreamController<Answer>()).stream;

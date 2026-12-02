@@ -1,4 +1,6 @@
 import 'package:bref/bref.dart';
+import 'package:bref/src/handles.dart';
+import 'package:bref/src/render.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trame/testing.dart';
@@ -49,6 +51,32 @@ void main() {
 
     await tester.tapAt(const Offset(200, 100));
     expect(follow.sid, isNull);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 100));
+  });
+
+  testWidgets('dragging a selection handle stops following', (tester) async {
+    final follow = BrefFollow();
+    addTearDown(follow.dispose);
+    await pump(tester, follow);
+
+    final render = tester.renderObject<RenderNote>(find.byType(NoteViewport));
+    await tester.longPressAt(render.localToGlobal(render.caretRect(2).center));
+    await tester.pumpAndSettle();
+    final handles = find.descendant(of: find.byType(SelectionHandles), matching: find.byType(Positioned));
+    expect(handles, findsNWidgets(2));
+
+    theirs.select(const DocSelection.collapsed(noteBody, 2));
+    await tester.pump(const Duration(milliseconds: 100));
+    await settle(tester);
+    follow.follow(mine.peers.single.sid);
+    await tester.pump();
+    expect(follow.sid, isNotNull);
+
+    final gesture = await tester.startGesture(tester.getCenter(handles.last));
+    await tester.pump();
+    expect(follow.sid, isNull);
+    await gesture.up();
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(milliseconds: 100));
   });

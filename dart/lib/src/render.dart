@@ -258,7 +258,8 @@ class RenderNote extends RenderBox {
       _peerCaret(canvas, _layout.caretRect(peer.extent), theme.peer(peer.sid), peer.name);
     }
     if (s.caret && s.base == s.extent) {
-      canvas.drawRect(_layout.caretRect(s.extent), Paint()..color = theme.caret);
+      final caret = _layout.caretRect(s.extent);
+      if (!caret.isEmpty) canvas.drawRect(caret, Paint()..color = theme.caret);
     }
     canvas.restore();
   }
@@ -272,7 +273,7 @@ class RenderNote extends RenderBox {
     }
     if (to > end) {
       final caret = _layout.caretRect(end);
-      canvas.drawRect(Rect.fromLTWH(caret.left, caret.top, caret.height / 3, caret.height), paint);
+      if (!caret.isEmpty) canvas.drawRect(Rect.fromLTWH(caret.left, caret.top, caret.height / 3, caret.height), paint);
     }
   }
 
@@ -335,6 +336,7 @@ class RenderNote extends RenderBox {
 
   /// Someone's caret, with their name on a tag above it.
   void _peerCaret(Canvas canvas, Rect caret, Color color, String name) {
+    if (caret.isEmpty) return;
     canvas.drawRect(caret, Paint()..color = color);
     if (name.isEmpty) return;
     final label = _labels[name] ??= TextPainter(
