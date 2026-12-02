@@ -6,6 +6,7 @@ package bref
 
 import (
 	"errors"
+	"hash/maphash"
 	"maps"
 	"slices"
 	"strings"
@@ -25,7 +26,10 @@ const Body = trame.TextBody
 // file.
 const By = "by"
 
-var errFormatting = errors.New("a note is plain text: its characters carry no attributes but their author")
+var (
+	errFormatting = errors.New("a note is plain text: its characters carry no attributes but their author")
+	hashSeed      = maphash.MakeSeed()
+)
 
 // Options tunes a hub of notes.
 type Options struct {
@@ -93,7 +97,10 @@ type note struct {
 	editors map[string]bool
 	// links counts those of the note when it was last saved, by
 	// destination.
-	links map[linkKey]int
+	links     map[linkKey]int
+	bodyDirty bool
+	hasHash   bool
+	bodyHash  uint64
 }
 
 type linkKey struct {
@@ -131,12 +138,6 @@ func (n *note) Check(doc *ot.Tree, e ot.Edit, by trame.Peer) error {
 			}
 		}
 	}
-	n.mu.Lock()
-	if n.editors == nil {
-		n.editors = map[string]bool{}
-	}
-	n.editors[by.ID] = true
-	n.mu.Unlock()
 	return nil
 }
 
@@ -160,10 +161,26 @@ func (n *note) checkAttrs(d ot.Delta) error {
 // text whose deletion is undone keeps the signature of who wrote it first.
 // It also dates the comments the edit made.
 func (n *note) Follow(doc *ot.Tree, e ot.Edit, _ []ot.Edit, by trame.Peer) ot.Edit {
+	dirty := bodyChanged(e)
+	n.mu.Lock()
+	if n.editors == nil {
+		n.editors = map[string]bool{}
+	}
+	n.editors[by.ID] = true
+	if dirty {
+		n.bodyDirty = true
+	}
+	n.mu.Unlock()
+
 	var edited ot.Delta
 	for _, c := range e {
+		if c.Op != ot.OpTxt || c.ID != Body {
+			continue
+		}
 		var err error
-		if edited, err = ot.Compose(edited, c.Text); err != nil {
+		if len(edited) == 0 {
+			edited = c.Text
+		} else if edited, err = ot.Compose(edited, c.Text); err != nil {
 			return nil
 		}
 	}
@@ -198,13 +215,27 @@ func (n *note) Follow(doc *ot.Tree, e ot.Edit, _ []ot.Edit, by trame.Peer) ot.Ed
 	return more
 }
 
+func bodyChanged(e ot.Edit) bool {
+	for _, c := range e {
+		if c.Op != ot.OpTxt || c.ID != Body {
+			continue
+		}
+		for _, o := range c.Text {
+			if o.Insert != "" || o.Delete > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 func (n *note) Encode(doc *ot.Tree) ([]byte, error) {
 	data, err := n.File.Encode(doc)
 	if err != nil {
 		return nil, err
 	}
 	if n.onLinks != nil {
-		n.report(doc)
+		n.report(doc, data)
 	}
 	if n.onSave != nil {
 		n.mu.Lock()
@@ -219,13 +250,26 @@ func (n *note) Encode(doc *ot.Tree) ([]byte, error) {
 // report tells the host the links added since the last save. When a
 // destination is written more often than it was, the links to it someone
 // wrote since the note was opened are the ones added.
-func (n *note) report(doc *ot.Tree) {
+func (n *note) report(doc *ot.Tree, data []byte) {
+	n.mu.Lock()
+	dirty, hasHash, lastHash := n.bodyDirty, n.hasHash, n.bodyHash
+	n.bodyDirty = false
+	n.mu.Unlock()
+	if !dirty && !hasHash {
+		return
+	}
+	sum := maphash.Bytes(hashSeed, data)
+	if !dirty && sum == lastHash {
+		return
+	}
 	text, runs := authors(doc)
 	links := md.Links(md.Parse(text))
 	now := count(links)
 	n.mu.Lock()
 	seen := n.links
 	n.links = now
+	n.bodyHash = sum
+	n.hasHash = true
 	n.mu.Unlock()
 	var added []Link
 	done := map[linkKey]bool{}
@@ -264,9 +308,16 @@ type runs []run
 
 // authors is the text of a note and who wrote it.
 func authors(doc *ot.Tree) (string, runs) {
+	if doc == nil {
+		return "", nil
+	}
+	node := doc.Node(Body)
+	if node == nil || node.Text == nil {
+		return "", nil
+	}
 	var b strings.Builder
 	var rs runs
-	for _, p := range doc.Node(Body).Text.Paragraphs() {
+	for _, p := range node.Text.Paragraphs() {
 		for _, o := range p {
 			b.WriteString(o.Insert)
 			if by := o.Attrs[By]; len(rs) > 0 && rs[len(rs)-1].by == by {
