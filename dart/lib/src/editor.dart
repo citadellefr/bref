@@ -95,6 +95,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   final _menu = ContextMenuController();
   FocusNode? _ownFocus;
   StreamSubscription<Edit>? _changes;
+  StreamSubscription<({Edit edit, DocPeer? author})>? _authored;
   void Function()? _unwatchPaste;
 
   TextInputConnection? _input;
@@ -114,11 +115,10 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   Timer? _blink;
   double? _goalX;
 
-  /// Whether the change being received is this editor's own edit, and
-  /// whether it is an undo or redo, after which the caret goes where it
-  /// changed the text.
+  /// Whether the change being received is this editor's own edit, and any
+  /// external edit awaiting authored/session resolution.
   var _local = false;
-  var _travelling = false;
+  ({Edit edit, int base, int extent, (int, int) range, DocStatus status})? _pending;
 
   var _clicks = 0;
   Duration? _lastClick;
@@ -187,10 +187,12 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   void initState() {
     super.initState();
     _changes = _session.changes.listen(_changed);
+    _authored = _session.authored.listen(_remoteEdit);
     _unwatchPaste = watchPaste(_pasted);
     _session.addListener(_sessionChanged);
     _session.presence.addListener(_peersMoved);
     _focus.addListener(_focusChanged);
+    _scroll.addListener(_scrolled);
     widget.comments?.addListener(_passagesChanged);
     widget.follow?.addListener(_followChanged);
   }
@@ -225,14 +227,28 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     super.didUpdateWidget(oldWidget);
     if (oldWidget.session != widget.session) {
       unawaited(_changes?.cancel());
+      unawaited(_authored?.cancel());
+      _pending = null;
       oldWidget.session
         ..removeListener(_sessionChanged)
         ..presence.removeListener(_peersMoved);
       _changes = _session.changes.listen(_changed);
+      _authored = _session.authored.listen(_remoteEdit);
       _session
         ..addListener(_sessionChanged)
         ..presence.addListener(_peersMoved);
+      _marks
+        ..base = 0
+        ..extent = 0
+        ..composing = TextRange.empty;
       _reload();
+      _peersMoved();
+      if (widget.comments != null) _passagesChanged();
+      if (_editable) {
+        _openInput();
+      } else {
+        _closeInput();
+      }
     }
     if (oldWidget.comments != widget.comments) {
       oldWidget.comments?.removeListener(_passagesChanged);
@@ -246,6 +262,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     if (oldWidget.focusNode != widget.focusNode) {
       (oldWidget.focusNode ?? _ownFocus)?.removeListener(_focusChanged);
       _focus.addListener(_focusChanged);
+      _focusChanged();
     }
     if (oldWidget.host != widget.host) {
       _stopAsking();
@@ -253,13 +270,17 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       _makeCache();
       _layout?.cache = _cache;
     }
-    if (widget.theme != null && oldWidget.theme != widget.theme) _layout?.theme = widget.theme!;
+    if (oldWidget.theme != widget.theme) {
+      _layout?.theme = widget.theme ?? BrefTheme.of(context);
+      if (widget.comments != null) _passagesChanged();
+    }
     _layout?.preview = widget.preview;
   }
 
   @override
   void dispose() {
     unawaited(_changes?.cancel());
+    unawaited(_authored?.cancel());
     _unwatchPaste?.call();
     _asking?.stop();
     _session
@@ -267,6 +288,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       ..presence.removeListener(_peersMoved)
       ..select(null);
     _focus.removeListener(_focusChanged);
+    _scroll.removeListener(_scrolled);
     widget.comments?.removeListener(_passagesChanged);
     widget.follow?.removeListener(_followChanged);
     _ownFocus?.dispose();
@@ -286,7 +308,14 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   // the document
 
   void _sessionChanged() {
+    final pending = _pending;
+    _pending = null;
     if (!mounted) return;
+    if (pending != null) {
+      final local = _session.status == pending.status;
+      final (base, extent) = local ? pending.range : (pending.base, pending.extent);
+      _select(base, extent: extent, keepGoal: true, reveal: local, publish: local);
+    }
     if (_editable) {
       _openInput();
     } else {
@@ -298,6 +327,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   }
 
   void _reload() {
+    _pending = null;
     _stopAsking();
     _endMention();
     _text.reset(_flow);
@@ -313,6 +343,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     var windowStart = _windowStart, windowEnd = _windowEnd;
     var mention = _mention;
     final asking = _asking;
+    (int, int)? range;
     for (final c in edit.changes) {
       if (c.id != noteBody) continue;
       if (c.kind != ChangeKind.text) {
@@ -322,14 +353,13 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       final delta = c.text!;
       final splice = _text.apply(delta);
       if (splice != null) _layout?.splice(splice, _syntax.splice(splice));
-      if (_travelling) {
-        (base, extent) = _changedRange(delta);
-      } else if (!_local) {
+      if (!_local) {
+        if (splice != null) range = _changedRange(delta);
         base = delta.transformPosition(base, thisFirst: false);
         extent = delta.transformPosition(extent, thisFirst: false);
       }
-      windowStart = delta.transformPosition(windowStart, thisFirst: true);
-      windowEnd = delta.transformPosition(windowEnd, thisFirst: false);
+      windowStart = delta.transformPosition(windowStart, thisFirst: !_local);
+      windowEnd = delta.transformPosition(windowEnd, thisFirst: _local);
       if (mention != null) mention = (trigger: mention.trigger, start: delta.transformPosition(mention.start, thisFirst: true));
       if (asking != null) asking.end = delta.transformPosition(asking.end, thisFirst: false);
       for (final u in _uploads) {
@@ -339,9 +369,19 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _windowStart = windowStart;
     _windowEnd = windowEnd;
     _mention = mention;
-    if (!_local) _select(base, extent: extent, keepGoal: true, reveal: _travelling, publish: _travelling);
+    if (!_local && range != null) {
+      _pending = (edit: edit, base: base, extent: extent, range: range, status: _session.status);
+    }
     _peersMoved();
     if (widget.comments != null) _passagesChanged();
+  }
+
+  void _remoteEdit(({Edit edit, DocPeer? author}) event) {
+    final pending = _pending;
+    if (pending == null || !identical(pending.edit, event.edit)) return;
+    _pending = null;
+    if (!mounted) return;
+    _select(pending.base, extent: pending.extent, keepGoal: true, reveal: false, publish: false);
   }
 
   /// Where a delta changed the text: the caret after what it inserted, or
@@ -451,17 +491,19 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   /// Replaces [start] to [end] by [text], signed, as an edit of this person.
   bool _edit(int start, int end, String text) {
     _local = true;
-    final done = _session.edit(Edit([
-      Change.text(
-        noteBody,
-        Delta()
-          ..retain(start)
-          ..delete(end - start)
-          ..insert(text, _by),
-      ),
-    ]));
-    _local = false;
-    return done;
+    try {
+      return _session.edit(Edit([
+        Change.text(
+          noteBody,
+          Delta()
+            ..retain(start)
+            ..delete(end - start)
+            ..insert(text, _by),
+        ),
+      ]));
+    } finally {
+      _local = false;
+    }
   }
 
   /// Replaces [start] to [end] by [text], and puts the caret after it.
@@ -486,8 +528,12 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     final base = delta.transformPosition(_marks.base, thisFirst: false);
     final extent = delta.transformPosition(_marks.extent, thisFirst: false);
     _local = true;
-    final done = _session.edit(Edit([Change.text(noteBody, delta)]));
-    _local = false;
+    final bool done;
+    try {
+      done = _session.edit(Edit([Change.text(noteBody, delta)]));
+    } finally {
+      _local = false;
+    }
     if (done) _select(base, extent: extent);
   }
 
@@ -517,15 +563,15 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
 
   void _travel({required bool back}) {
     if (!_editable) return;
-    _travelling = true;
     back ? _session.undo() : _session.redo();
-    _travelling = false;
   }
 
   Future<void> _copy({bool cut = false}) async {
-    if (_marks.base == _marks.extent) return;
-    await Clipboard.setData(ClipboardData(text: _text.substring(_marks.start, _marks.end)));
-    if (cut) _replace(_marks.start, _marks.end, '');
+    if (_marks.base == _marks.extent || cut && !_editable) return;
+    final start = _marks.start, end = _marks.end;
+    final text = _text.substring(start, end);
+    if (cut) _replace(start, end, '');
+    await Clipboard.setData(ClipboardData(text: text));
   }
 
   Future<void> _paste() async {
@@ -789,16 +835,25 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     final end = _text.lineEnd(_text.lineAt(mention.start));
     final asking = _asking = _Asking(end);
     _found = const [];
-    asking.answer =
-        command.answer!(
-          _question(mention.start, command),
-          before: _text.substring(0, mention.start),
-          after: _text.substring(end, _text.length),
-        ).listen(
-          (said) => said.done ? _answered(said.text) : setState(() => asking.steps.add(said.text)),
-          onError: (Object _) => _stopAsking(),
-          onDone: _stopAsking,
-        );
+    try {
+      asking.answer =
+          command.answer!(
+            _question(mention.start, command),
+            before: _text.substring(0, mention.start),
+            after: _text.substring(end, _text.length),
+          ).listen(
+            (said) => said.done ? _answered(said.text) : setState(() => asking.steps.add(said.text)),
+            onError: (Object _) => _stopAsking(),
+            onDone: _stopAsking,
+          );
+      if (_asking != asking) {
+        asking.stop();
+        return;
+      }
+    } on Object catch (_) {
+      _stopAsking();
+      return;
+    }
     _sessionChanged();
   }
 
@@ -821,34 +876,47 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
 
   void _chooseMention(int by) => setState(() => _chosen = (_chosen + by) % _found.length);
 
-  Widget _mentionMenuBuilder(BuildContext context) {
-    final render = _render;
+  void _scrolled() {
     final m = _mention;
-    final command = _command;
-    if (render == null || !render.hasSize || m == null || _found.isEmpty && command == null && !_searchFailed) {
-      return const SizedBox.shrink();
-    }
-    final strings = widget.strings;
-    final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final render = _render;
+    if (m == null || render == null || !render.hasSize) return;
     final caret = render.caretRect(m.start);
-    Offset local(Offset p) => overlay.globalToLocal(render.localToGlobal(p));
-    return MentionMenu(
-      anchor: Rect.fromPoints(local(caret.topLeft), local(caret.bottomRight)),
-      found: _found,
-      chosen: _chosen,
-      strings: strings,
-      command: command,
-      typed: _typed,
-      busy: _searching || _asking != null,
-      note: _searchFailed
-          ? strings.searchFailed
-          : command?.answer != null
-          ? strings.writeQuestion
-          : _searching
-          ? null
-          : strings.noResult,
-      steps: _asking?.steps,
-      onCancel: _stopAsking,
+    if (caret.bottom <= 0 || caret.top >= render.size.height) _endMention();
+  }
+
+  Widget _mentionMenuBuilder(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _scroll,
+      builder: (context, _) {
+        final render = _render;
+        final m = _mention;
+        final command = _command;
+        if (render == null || !render.hasSize || m == null || _found.isEmpty && command == null && !_searchFailed) {
+          return const SizedBox.shrink();
+        }
+        final strings = widget.strings;
+        final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
+        final caret = render.caretRect(m.start);
+        Offset local(Offset p) => overlay.globalToLocal(render.localToGlobal(p));
+        return MentionMenu(
+          anchor: Rect.fromPoints(local(caret.topLeft), local(caret.bottomRight)),
+          found: _found,
+          chosen: _chosen,
+          strings: strings,
+          command: command,
+          typed: _typed,
+          busy: _searching || _asking != null,
+          note: _searchFailed
+              ? strings.searchFailed
+              : command?.answer != null
+              ? strings.writeQuestion
+              : _searching
+              ? null
+              : strings.noResult,
+          steps: _asking?.steps,
+          onCancel: _stopAsking,
+        );
+      },
     );
   }
 
@@ -1193,6 +1261,12 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     }
   }
 
+  static const _maxWindow = 4000;
+
+  static bool _highSurrogate(int unit) => unit >= 0xD800 && unit < 0xDC00;
+
+  static bool _lowSurrogate(int unit) => unit >= 0xDC00 && unit < 0xE000;
+
   /// Sends the platform the lines around the caret, when they are not what
   /// it holds.
   void _syncInput() {
@@ -1200,11 +1274,26 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     if (input == null || !input.attached || _receiving) return;
     if (_marks.composing.isValid && !_marks.composing.isCollapsed) return;
     final s = _marks;
-    final first = math.max(0, _text.lineAt(s.start) - 1);
-    final last = math.min(_text.lineCount - 1, _text.lineAt(s.end) + 1);
-    var start = _text.lineStart(first), end = _text.lineEnd(last);
-    if (s.start - start > 2000) start = s.start - 2000;
-    if (end - s.end > 2000) end = s.end + 2000;
+    int start, end;
+    if (s.end - s.start > _maxWindow) {
+      start = s.start;
+      end = s.start + _maxWindow;
+    } else {
+      final first = math.max(0, _text.lineAt(s.start) - 1);
+      final last = math.min(_text.lineCount - 1, _text.lineAt(s.end) + 1);
+      start = _text.lineStart(first);
+      end = _text.lineEnd(last);
+      final margin = (_maxWindow - (s.end - s.start)) ~/ 2;
+      if (s.start - start > margin) start = s.start - margin;
+      if (end - s.end > margin) end = s.end + margin;
+    }
+    if (start > 0 && start < s.start && _lowSurrogate(_text.substring(start, start + 1).codeUnitAt(0))) start++;
+    if (end > start &&
+        end < _text.length &&
+        (end > s.end || s.end - s.start > _maxWindow) &&
+        _highSurrogate(_text.substring(end - 1, end).codeUnitAt(0))) {
+      end--;
+    }
     _windowStart = start;
     _windowEnd = end;
     final value = currentTextEditingValue;
@@ -1230,7 +1319,8 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   @override
   TextEditingValue get currentTextEditingValue {
     final s = _marks;
-    final start = _windowStart, end = math.min(_windowEnd, _text.length);
+    final end = _windowEnd.clamp(0, _text.length);
+    final start = _windowStart.clamp(0, end);
     int local(int offset) => (offset - start).clamp(0, end - start);
     return TextEditingValue(
       text: _text.substring(start, end),
@@ -1239,43 +1329,118 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     );
   }
 
+  int _windowEndOf(int start, int end) =>
+      _marks.end > _windowEnd && start == _marks.start && end == _windowEnd ? _marks.end : end;
+
   @override
   void updateEditingValueWithDeltas(List<TextEditingDelta> deltas) {
     _receiving = true;
-    for (final delta in deltas) {
-      _platform = _platform == null ? null : delta.apply(_platform!);
-      final at = _windowStart;
-      switch (delta) {
-        case TextEditingDeltaInsertion(:final insertionOffset, :final textInserted):
-          if (textInserted == '\n' && !delta.composing.isValid) {
-            _select(at + insertionOffset);
-            _type('\n');
-            continue;
-          }
-          _replace(at + insertionOffset, at + insertionOffset, textInserted);
-        case TextEditingDeltaDeletion(:final deletedRange):
-          _replace(at + deletedRange.start, at + deletedRange.end, '');
-        case TextEditingDeltaReplacement(:final replacedRange, :final replacementText):
-          _replace(at + replacedRange.start, at + replacedRange.end, replacementText);
-        case TextEditingDeltaNonTextUpdate():
+    try {
+      var shift = 0;
+      for (final delta in deltas) {
+        final oldPlatform = _platform;
+        _platform = oldPlatform != null && oldPlatform.text == delta.oldText ? delta.apply(oldPlatform) : null;
+        int docAt(int local) => (_windowStart + local + shift).clamp(0, _text.length);
+        final truncated = _marks.end > _windowEnd;
+        final composingActive = delta.composing.isValid && !delta.composing.isCollapsed;
+        switch (delta) {
+          case TextEditingDeltaInsertion(:final insertionOffset, :final textInserted):
+            final pos = docAt(insertionOffset);
+            if (textInserted == '\n' && !composingActive) {
+              _select(pos);
+              _type('\n');
+              shift += _marks.extent - (pos + 1);
+              if (_marks.composing.isValid) {
+                _marks
+                  ..composing = TextRange.empty
+                  ..changed();
+              }
+              continue;
+            }
+            _replace(pos, pos, textInserted);
+          case TextEditingDeltaDeletion(:final deletedRange):
+            final start = docAt(deletedRange.start);
+            final end = math.max(start, _windowEndOf(start, docAt(deletedRange.end)));
+            _replace(start, end, '');
+          case TextEditingDeltaReplacement(:final replacedRange, :final replacementText):
+            final start = docAt(replacedRange.start);
+            final end = math.max(start, _windowEndOf(start, docAt(replacedRange.end)));
+            _replace(start, end, replacementText);
+          case TextEditingDeltaNonTextUpdate():
+        }
+        final composing = delta.composing;
+        _marks.composing = composingActive
+            ? TextRange(start: docAt(composing.start), end: docAt(composing.end))
+            : TextRange.empty;
+        final selection = delta.selection;
+        final sameSelection = oldPlatform != null &&
+            selection.baseOffset == oldPlatform.selection.baseOffset &&
+            selection.extentOffset == oldPlatform.selection.extentOffset;
+        if (selection.isValid && !(delta is TextEditingDeltaNonTextUpdate && truncated && sameSelection)) {
+          _select(docAt(selection.baseOffset), extent: docAt(selection.extentOffset));
+        } else {
+          _marks.changed();
+        }
       }
-      final composing = delta.composing;
-      _marks.composing = composing.isValid && !composing.isCollapsed
-          ? TextRange(start: _windowStart + composing.start, end: _windowStart + composing.end)
-          : TextRange.empty;
-      final selection = delta.selection;
-      if (selection.isValid) {
-        _select(_windowStart + selection.baseOffset, extent: _windowStart + selection.extentOffset);
-      } else {
-        _marks.changed();
-      }
+    } finally {
+      _receiving = false;
     }
-    _receiving = false;
     _syncInput();
   }
 
   @override
-  void updateEditingValue(TextEditingValue value) {}
+  void updateEditingValue(TextEditingValue value) {
+    final old = _platform ?? currentTextEditingValue;
+    final a = old.text, b = value.text;
+    final TextEditingDelta delta;
+    if (a == b) {
+      delta = TextEditingDeltaNonTextUpdate(oldText: a, selection: value.selection, composing: value.composing);
+    } else {
+      var headLimit = math.min(a.length, b.length);
+      var tailLimit = headLimit;
+      if (old.selection.isValid) {
+        headLimit = math.min(headLimit, old.selection.start);
+        tailLimit = math.min(tailLimit, math.max(0, a.length - old.selection.end));
+      }
+      var head = 0;
+      while (head < headLimit && a.codeUnitAt(head) == b.codeUnitAt(head)) {
+        head++;
+      }
+      if (head > 0 && _highSurrogate(a.codeUnitAt(head - 1))) head--;
+      var tail = 0;
+      final maxTail = math.min(tailLimit, math.min(a.length, b.length) - head);
+      while (tail < maxTail && a.codeUnitAt(a.length - 1 - tail) == b.codeUnitAt(b.length - 1 - tail)) {
+        tail++;
+      }
+      if (tail > 0 && _lowSurrogate(a.codeUnitAt(a.length - tail))) tail--;
+      final oldEnd = a.length - tail, newEnd = b.length - tail;
+      if (head == oldEnd) {
+        delta = TextEditingDeltaInsertion(
+          oldText: a,
+          textInserted: b.substring(head, newEnd),
+          insertionOffset: head,
+          selection: value.selection,
+          composing: value.composing,
+        );
+      } else if (head == newEnd) {
+        delta = TextEditingDeltaDeletion(
+          oldText: a,
+          deletedRange: TextRange(start: head, end: oldEnd),
+          selection: value.selection,
+          composing: value.composing,
+        );
+      } else {
+        delta = TextEditingDeltaReplacement(
+          oldText: a,
+          replacementText: b.substring(head, newEnd),
+          replacedRange: TextRange(start: head, end: oldEnd),
+          selection: value.selection,
+          composing: value.composing,
+        );
+      }
+    }
+    updateEditingValueWithDeltas([delta]);
+  }
 
   @override
   void performAction(TextInputAction action) {}
@@ -1552,7 +1717,11 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
                         marks: _marks,
                         scroll: _scroll,
                         note: () => _render,
-                        onMoved: (base, extent) => _select(base, extent: extent),
+                        onDragStart: () {
+                          _menu.remove();
+                          widget.follow?.stop();
+                        },
+                        onMoved: (base, extent) => _select(base, extent: extent, reveal: false),
                       )
                     : const SizedBox.shrink(),
               ),
