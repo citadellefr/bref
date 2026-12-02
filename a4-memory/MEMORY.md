@@ -1,0 +1,33 @@
+# Mémoire du projet (export a4)
+
+Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, panneau Mémoire).
+
+## convention
+
+### bref.go
+- **m2** (à_revérifier) (dormante : jamais utile, 0/8) Tests dans bref (Dart et Go) — Dart : créer une fois `/data/tmp/app-env.sh` via `TMPDIR=/data/tmp nix-shell /home/me/Code/Citadelle/app/shell.nix --run 'export -p' > /data/tmp/app-env.sh`, puis lancer `cd dart && bash -c '. /data/tmp/app-env.sh; export TMPDIR=/data/tmp; flutter analyze && flutter test test/<fichier>.dart'`. Go : toujours `GOWORK=off go vet . ./md` et `GOWORK=off go test -race . ./md` (lister `. ./md` et `test/<fichier>.dart` explicitement pour rester compatible avec test_guard). — _orchestra_
+
+## piège
+
+### bref.go
+- **m4** Dans trame.Hub, room.flush appelle File.Encode(doc.Clone()) hors r.mu (sous saveMu), en concurrence avec Follow : un simple drapeau bodyDirty remis à false dans Encode peut manquer un édit appliqué entre Clone() et Encode() s'il n'est pas couplé à une empreinte du contenu encodé (maphash.Bytes). — _ag2, t2_
+
+### dart/lib/src/editor.dart
+- **m9** Dans BrefEditor._changed (editor.dart:342), tout Edit non émis par l'éditeur (y compris session.reply qui ne touche pas noteBody) appelle _select -> _openThreadAt(_marks.extent), ce qui peut changer BrefComments.selected de façon synchrone pendant session.reply() ; dans CommentsPane._sendReply, ne vider _reply que si _opened == thread.id après session.reply(). — _ag5, t5_
+
+### meta.go
+- **m8** Dans trame/ot, appeler ot.KeyBetween(last, "") en boucle pour créer des centaines de nœuds frères fait croître la longueur de clé au-delà de ot.maxName (64 octets) ; utiliser ot.Keys(n) pour répartir uniformément n clés courtes lors du chargement en masse. — _ag1, t1_
+
+## contrat
+
+### bref.go
+- **m1** (à_revérifier) (dormante : jamais utile, 0/8) Rétrocompatibilité stricte bref 1.0 (côté Go / server) : conserver toutes les signatures publiques de `bref` et `bref/md`, ne dépendre que de la stdlib et de `trame`, garder `GOWORK=off` et l'échappement du HTML brut par défaut. — _orchestra_
+- **m5** Dans `bref.go`, `n.editors[by.ID]` est enregistré dans `Follow` (et jamais dans `Check`) afin que seuls les édits acceptés et appliqués par `trame` soient attribués dans `OnSave`, y compris ceux hors `Body` ou sans édit dérivé (`more`) ; `Follow` évite aussi `ot.Compose` hors `Body` ou lorsqu'il n'y a qu'un seul changement texte sur `Body`. — _a4, t2_
+
+### dart/lib/bref.dart
+- **m12** Rétrocompatibilité stricte bref 1.0 (côté Dart / app) : ne jamais renommer, modifier ou supprimer les 62 membres existants de `BrefStrings` (tout ajout doit avoir une valeur par défaut), garder `BrefEditor` compatible avec un enrobage externe `Semantics(container: true, textField: true, multiline: true, label: 'Message')`, et marquer `figure: true` tout nouveau bloc graphique dans `blocks()`. — _orchestra_
+
+## décision
+
+### dart/lib/src/diagram/
+- **m3** (dormante : jamais utile, 0/8) Décision produit bref 1.0 (humain, 2026-12-01) : les diagrammes (« Diagrams come next ») utilisent un sous-ensemble Mermaid dans les blocs clôturés ```mermaid et ```diagram, couvrant les organigrammes (flowchart/graph TD/LR/BT/RL) et les diagrammes de séquence (sequenceDiagram), rendus à 100 % en pur Dart/Canvas sans WebView, avec repli en code brut si invalide et entrées figure: true dans le menu `/`. — _orchestra_
