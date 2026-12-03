@@ -68,7 +68,7 @@ class NoteSyntax {
     _lines
       ..clear()
       ..length = text.lineCount;
-    _parse(0, text.lineCount, 0, const []);
+    _tops.addAll(_parse(0, text.lineCount, false).tops);
     _refs = definitionMap(_definitions(_tops));
   }
 
@@ -77,31 +77,42 @@ class NoteSyntax {
   /// before the last.
   (int, int) splice(LineSplice s) {
     final delta = s.inserted - s.removed;
-    _lines.replaceRange(s.index, s.index + s.removed, List.filled(s.inserted, null));
+    if (s.removed == 1 && s.inserted == 1) {
+      _lines[s.index] = null;
+    } else {
+      _lines.replaceRange(s.index, s.index + s.removed, List.filled(s.inserted, null));
+    }
     var from = s.index;
     while (!_clean[from]) {
       from--;
     }
     if (from > 0 && _maybeFrontMatter(s)) from = 0;
-    final old = _clean.toList();
-    _clean.replaceRange(s.index + 1, s.index + s.removed + 1, List.filled(s.inserted, false));
+    final cleanAtEdited = _clean[s.index + s.removed];
+    if (s.removed == 1 && s.inserted == 1) {
+      _clean[s.index + 1] = false;
+    } else {
+      _clean.replaceRange(s.index + 1, s.index + s.removed + 1, List.filled(s.inserted, false));
+    }
 
-    var first = _tops.indexWhere((t) => t.line >= from);
-    if (first < 0) first = _tops.length;
-    final after = _tops.sublist(first);
-    _tops.removeRange(first, _tops.length);
-    final to = _parse(from, s.index + s.inserted, delta, old);
-    final removed = after.where((t) => t.line < to - delta).toList();
-    for (final t in after.skip(removed.length)) {
-      _tops.add(t
-        ..line += delta
-        ..last += delta);
+    final first = _firstTopAt(from);
+    final (:to, :tops) = _parse(from, s.index + s.inserted, cleanAtEdited);
+    final keepFrom = _firstTopAt(to - delta, first);
+    final removed = _tops.sublist(first, keepFrom);
+    _tops.replaceRange(first, keepFrom, tops);
+    if (delta != 0) {
+      for (var k = first + tops.length; k < _tops.length; k++) {
+        final t = _tops[k]
+          ..line += delta
+          ..last += delta;
+        if (t.node.kind == MdKind.table || _figureKind(t.node) != null) {
+          _lines.fillRange(t.line, t.last + 1, null);
+        }
+      }
     }
     for (var i = from; i < to; i++) {
       _lines[i] = null;
     }
-    final added = _tops.where((t) => t.line >= from && t.line < to);
-    if (!_sameDefinitions(_definitions(removed), _definitions(added))) {
+    if (!_sameDefinitions(_definitions(removed), _definitions(tops))) {
       _refs = definitionMap(_definitions(_tops));
       for (final t in _tops) {
         t.inlines = false;
@@ -110,6 +121,19 @@ class NoteSyntax {
       return (0, text.lineCount);
     }
     return (from, to);
+  }
+
+  int _firstTopAt(int line, [int lo = 0]) {
+    var hi = _tops.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_tops[mid].line < line) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    return lo;
   }
 
   /// Whether the first line opens front matter the edit may close: then it
@@ -125,9 +149,8 @@ class NoteSyntax {
 
   /// Reads the blocks from line [from], where nothing is open, at least up
   /// to line [edited], then up to a line where nothing is open as nothing
-  /// was in [old], which tells it for the lines [delta] before; answers
-  /// where it stopped.
-  int _parse(int from, int edited, int delta, List<bool> old) {
+  /// was before; answers where it stopped and the blocks read.
+  ({int to, List<_Top> tops}) _parse(int from, int edited, bool cleanAtEdited) {
     final p = BlockParser(MdSyntax.bref);
     var i = from;
     if (from == 0) {
@@ -138,12 +161,12 @@ class NoteSyntax {
         for (var k = 1; k < i; k++) {
           _clean[k] = false;
         }
-        _clean[i] = true;
       }
     }
     while (i < text.lineCount) {
+      final wasClean = i == edited ? cleanAtEdited : _clean[i];
       if (i > from) _clean[i] = p.clean;
-      if (i >= edited && i > from && p.clean && i - delta < old.length && old[i - delta]) break;
+      if (i >= edited && i > from && p.clean && wasClean) break;
       p.addLine(text.line(i), text.lineStart(i));
       i++;
     }
@@ -156,8 +179,7 @@ class NoteSyntax {
     for (final leaf in p.leaves) {
       _topAt(tops, leaf.node.start).leaves.add(leaf);
     }
-    _tops.addAll(tops);
-    return i;
+    return (to: i, tops: tops);
   }
 
   Callout? _calloutOf(MdNode n) {
