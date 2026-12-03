@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.13.0 — 2026-12-03
+
+- Dart: `mermaid` and `diagram` code blocks are drawn as diagrams in pure Dart,
+  from a subset of Mermaid: `flowchart` / `graph` with its directions, and
+  `sequenceDiagram`. A diagram wider than the note is scaled down to fit, and
+  a block whose source is invalid stays as plain code.
+- Dart: the `/` menu offers a flowchart and a sequence diagram (`figure: true`
+  blocks), labelled by the new `BrefStrings` members `flowchart`,
+  `sequenceDiagram`, `step(n)` and `message`, with English defaults.
+
 ## 0.12.0 — 2026-12-03
 
 - Dart: long notes stay responsive: `NoteLayout` lays out incrementally,
