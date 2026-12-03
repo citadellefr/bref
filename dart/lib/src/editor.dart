@@ -167,6 +167,9 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   /// Where the pictures being uploaded go, following the edits.
   final _uploads = <_Upload>[];
 
+  /// Authorship runs kept in step with deltas while authorship view is on.
+  _AuthorshipRuns? _authorship;
+
   DocSession get _session => widget.session;
 
   FocusNode get _focus => widget.focusNode ?? (_ownFocus ??= FocusNode());
@@ -299,6 +302,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _autoScroll?.cancel();
     _layout?.dispose();
     _cache?.dispose();
+    _authorship = null;
     _marks.dispose();
     _touch.dispose();
     _scroll.dispose();
@@ -328,6 +332,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
 
   void _reload() {
     _pending = null;
+    _authorship = null;
     _stopAsking();
     _endMention();
     _text.reset(_flow);
@@ -348,11 +353,13 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       if (c.id != noteBody) continue;
       if (c.kind != ChangeKind.text) {
         _reload();
+        if (widget.comments != null) _passagesChanged();
         return;
       }
       final delta = c.text!;
       final splice = _text.apply(delta);
       if (splice != null) _layout?.splice(splice, _syntax.splice(splice));
+      _authorship?.apply(delta);
       if (!_local) {
         if (splice != null) range = _changedRange(delta);
         base = delta.transformPosition(base, thisFirst: false);
@@ -406,30 +413,34 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   /// resolved not at all, and under them what each person wrote when the
   /// note shows it.
   void _passagesChanged() {
+    if (_layout == null) return;
     final comments = widget.comments;
-    final theme = widget.theme ?? BrefTheme.of(context);
     final length = _text.length;
     final passages = <Passage>[];
     if (comments != null) {
+      final theme = widget.theme ?? BrefTheme.of(context);
       if (comments.authorship) {
-        var at = 0;
-        for (final op in _session.document[noteBody]?.text?.ops ?? const <Op>[]) {
-          final by = op.attributes?['by'];
-          if (by != null) passages.add((from: at, to: at + op.length, color: theme.author(by).withValues(alpha: 0.25)));
-          at += op.length;
-        }
+        final runs = _authorship ??= _AuthorshipRuns(_session.document[noteBody]?.text?.ops ?? const <Op>[]);
+        runs.addPassages(passages, length, theme);
+      } else {
+        _authorship = null;
       }
       for (final t in comments.threads) {
         final open = t.id == comments.selected;
         if (t.done && !open) continue;
+        final color = Colors.amber.withValues(alpha: open ? 0.5 : 0.28);
         for (final r in t.ranges) {
-          passages.add((from: r.start, to: r.end, color: Colors.amber.withValues(alpha: open ? 0.5 : 0.28)));
+          passages.add((from: math.min(r.start, length), to: math.min(r.end, length), color: color));
         }
       }
-      if (comments.draft case final d?) passages.add((from: d.start, to: d.end, color: Colors.amber.withValues(alpha: 0.5)));
+      if (comments.draft case final d?) {
+        passages.add((from: math.min(d.start, length), to: math.min(d.end, length), color: Colors.amber.withValues(alpha: 0.5)));
+      }
+    } else {
+      _authorship = null;
     }
     _marks
-      ..passages = [for (final p in passages) (from: math.min(p.from, length), to: math.min(p.to, length), color: p.color)]
+      ..passages = passages
       ..changed();
   }
 
@@ -1767,4 +1778,107 @@ class _CardPlace extends SingleChildLayoutDelegate {
 
   @override
   bool shouldRelayout(_CardPlace old) => old.target != target;
+}
+
+typedef _AuthorRun = ({int length, String? by});
+
+/// Authorship runs kept in step with [Delta]s, merging adjacent runs by the
+/// same author so the document flow is not materialized on every edit.
+class _AuthorshipRuns {
+  _AuthorshipRuns(Iterable<Op> ops) {
+    for (final op in ops) {
+      _push(_runs, op.length, op.attributes?['by']);
+    }
+  }
+
+  var _runs = <_AuthorRun>[];
+
+  static void _push(List<_AuthorRun> out, int length, String? by) {
+    if (length <= 0) return;
+    if (out.isNotEmpty && out.last.by == by) {
+      out[out.length - 1] = (length: out.last.length + length, by: by);
+    } else {
+      out.add((length: length, by: by));
+    }
+  }
+
+  static bool _affects(Delta delta) {
+    for (final op in delta.ops) {
+      if (!op.isRetain) return true;
+      final attrs = op.attributes;
+      if (attrs != null && attrs.containsKey('by')) return true;
+    }
+    return false;
+  }
+
+  void apply(Delta delta) {
+    if (!_affects(delta)) return;
+    final out = <_AuthorRun>[];
+    var ri = 0;
+    var rRem = _runs.isEmpty ? 0 : _runs[0].length;
+
+    void advance() {
+      ri++;
+      rRem = ri < _runs.length ? _runs[ri].length : 0;
+    }
+
+    void skip(int n) {
+      var left = n;
+      while (left > 0 && ri < _runs.length) {
+        if (left < rRem) {
+          rRem -= left;
+          return;
+        }
+        left -= rRem;
+        advance();
+      }
+    }
+
+    for (final op in delta.ops) {
+      if (op.isInsert) {
+        _push(out, op.length, op.attributes?['by']);
+      } else if (op.isDelete) {
+        skip(op.delete);
+      } else {
+        final attrs = op.attributes;
+        if (attrs != null && attrs.containsKey('by')) {
+          final by = attrs['by']!;
+          skip(op.retain);
+          _push(out, op.retain, by.isEmpty ? null : by);
+        } else {
+          var left = op.retain;
+          while (left > 0 && ri < _runs.length) {
+            final take = left < rRem ? left : rRem;
+            _push(out, take, _runs[ri].by);
+            left -= take;
+            rRem -= take;
+            if (rRem == 0) advance();
+          }
+          if (left > 0) _push(out, left, null);
+        }
+      }
+    }
+    if (ri < _runs.length) {
+      _push(out, rRem, _runs[ri].by);
+      for (var i = ri + 1; i < _runs.length; i++) {
+        _push(out, _runs[i].length, _runs[i].by);
+      }
+    }
+    _runs = out;
+  }
+
+  void addPassages(List<Passage> out, int limit, BrefTheme theme) {
+    var at = 0;
+    for (final run in _runs) {
+      final end = at + run.length;
+      final by = run.by;
+      if (by != null) {
+        final from = math.min(at, limit);
+        final to = math.min(end, limit);
+        if (from < to) out.add((from: from, to: to, color: theme.author(by).withValues(alpha: 0.25)));
+      }
+      at = end;
+      if (at >= limit) break;
+    }
+  }
 }
