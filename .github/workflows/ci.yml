@@ -15,7 +15,9 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: test -z "$(gofmt -l .)"
-      - run: go test -race ./...
+      - run: go test -race -coverprofile=cover.out ./...
+      - name: Go coverage at least 95%
+        run: go tool cover -func=cover.out | awk '/^total:/ { print $3; exit $3+0 < 95 }'
       - run: go test -run '^$' -bench Keystroke .
 
   flutter:
@@ -30,4 +32,9 @@ jobs:
           channel: stable
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --coverage
+      - name: Dart coverage at least 95%
+        run: |
+          awk -F: '/^LF:/ { f += $2 } /^LH:/ { h += $2 } END { c = 100 * h / f; printf "%.1f%%\n", c; exit c < 95 }' coverage/lcov.info
+      - run: BREF_BENCH=1 flutter test test/bench_test.dart
+      - run: flutter test --platform chrome test/clipboard_web_test.dart
