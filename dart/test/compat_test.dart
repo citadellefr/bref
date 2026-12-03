@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:trame/testing.dart';
 
-/// Every member of BrefStrings as of v0.10.2, with its signature of the time:
+/// Every member of BrefStrings as of v0.12.0, with its signature of the time:
 /// an app translates them all, so none may be renamed, removed or retyped.
 class _Strings extends BrefStrings {
   const _Strings();
@@ -136,6 +136,28 @@ class _Strings extends BrefStrings {
   String replies(int n) => 'fr replies $n';
   @override
   String date(DateTime at) => 'fr date ${at.year}';
+  @override
+  String get back => 'fr back';
+  @override
+  String get commentsRegion => 'fr commentsRegion';
+  @override
+  String get historyRegion => 'fr historyRegion';
+  @override
+  String get suggestionsRegion => 'fr suggestionsRegion';
+  @override
+  String get diffAdded => 'fr diffAdded';
+  @override
+  String get diffRemoved => 'fr diffRemoved';
+  @override
+  String get diffContext => 'fr diffContext';
+  @override
+  String get resolvedLabel => 'fr resolvedLabel';
+  @override
+  String get openLink => 'fr openLink';
+  @override
+  String get toggleTask => 'fr toggleTask';
+  @override
+  String get editorLabel => 'fr editorLabel';
 }
 
 class _Host extends BrefHost {
@@ -185,6 +207,8 @@ void main() {
     expect(const BrefStrings().comments, 'Comments');
     expect(const BrefStrings().heading(2), 'Heading 2');
     expect(const BrefStrings().replies(1), '1 reply');
+    expect(const BrefStrings().editorLabel, 'Note editor');
+    expect(const BrefStrings().commentsRegion, 'Comments');
   });
 
   test('blocks takes the strings of the app', () {
