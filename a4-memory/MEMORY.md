@@ -14,7 +14,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m31** bref/dart layout.dart : les figures en cache par source (charts, diagrammes) passent par NoteLayout._cached(map, source, make) (LRU borné _maxFigures=100, dispose + _dropFigure des vues), vidées par _clearFigures ; une nouvelle sorte de figure ajoute sa map, son wrapper Figure (dispose no-op, la cache possède la figure) et un cas dans _usesFigure. — _ag1, t14_
 
 ### dart/lib/src/syntax.dart
-- **m28** bref/dart : dans LineSyntax, les swaps (start/end) sont relatifs au début de la ligne. Pour trouver la case d'une tâche d'une ligne en tenant compte des blocs de code, filtrer `_syntax.line(i).swaps` sur SwapKind.box/doneBox : la position dans le document est text.lineStart(i) + swap.start. — _ag1, t13_
+- **m28** (à_revérifier) bref/dart : dans LineSyntax, les swaps (start/end) sont relatifs au début de la ligne. Pour trouver la case d'une tâche d'une ligne en tenant compte des blocs de code, filtrer `_syntax.line(i).swaps` sur SwapKind.box/doneBox : la position dans le document est text.lineStart(i) + swap.start. — _ag1, t13_
 
 ### dart/test/a11y_editor_test.dart
 - **m23** (à_revérifier) bref/dart tests : pour simuler une session en lecture seule avec FakeHub (trame/testing), envelopper le DocTransport de hub.connect et ajouter 'ro': true au message 'hello' (voir _ReadOnly dans dart/test/a11y_editor_test.dart). — _ag1, t11_
@@ -34,13 +34,13 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m22** (à_revérifier) bref/dart : flutter/material.dart n'exporte pas SemanticsBinding ; il faut importer package:flutter/semantics.dart (à placer après material.dart pour la règle directives_ordering). — _ag1, t11_
 
 ### dart/lib/src/note_syntax.dart
-- **m17** Dans NoteSyntax.splice, lorsque delta != 0, les entrées déjà cachées dans _lines pour les blocs table (TableLine.first/last) et figure top-level (FigureLine.first/last) situés après le splice doivent être invalidées (_lines.fillRange(t.line, t.last + 1, null)), sinon syntax.line(i) renvoie des indices de lignes périmés. — _ag1, t7_
+- **m17** (à_revérifier) Dans NoteSyntax.splice, lorsque delta != 0, les entrées déjà cachées dans _lines pour les blocs table (TableLine.first/last) et figure top-level (FigureLine.first/last) situés après le splice doivent être invalidées (_lines.fillRange(t.line, t.last + 1, null)), sinon syntax.line(i) renvoie des indices de lignes périmés. — _ag1, t7_
 
 ### dart/test/
-- **m30** Dans les sessions claude, le hook test-guard refuse `flutter test` lancé sans chemin (ex. `flutter test -r failures-only`) ; pour la suite Dart complète, passer le dossier explicitement : `flutter test test -r failures-only` (depuis dart/, après `. /data/tmp/app-env.sh; export TMPDIR=/data/tmp`). — _orchestra_
+- **m30** (à_revérifier) (dormante : jamais utile, 0/8) Dans les sessions claude, le hook test-guard refuse `flutter test` lancé sans chemin (ex. `flutter test -r failures-only`) ; pour la suite Dart complète, passer le dossier explicitement : `flutter test test -r failures-only` (depuis dart/, après `. /data/tmp/app-env.sh; export TMPDIR=/data/tmp`). — _orchestra_
 
 ### dart/test/diagram_editor_test.dart
-- **m32** bref/dart tests : pour vérifier qu'une Figure est disposée sans hook de test, peindre la LineView sur un faux Canvas (implements Canvas + noSuchMethod qui note les appels) : une DiagramFigure disposée ne fait plus aucun draw*. — _ag1, t14_
+- **m32** (dormante : jamais utile, 0/8) bref/dart tests : pour vérifier qu'une Figure est disposée sans hook de test, peindre la LineView sur un faux Canvas (implements Canvas + noSuchMethod qui note les appels) : une DiagramFigure disposée ne fait plus aucun draw*. — _ag1, t14_
 
 ### meta.go
 - **m8** Dans trame/ot, appeler ot.KeyBetween(last, "") en boucle pour créer des centaines de nœuds frères fait croître la longueur de clé au-delà de ot.maxName (64 octets) ; utiliser ot.Keys(n) pour répartir uniformément n clés courtes lors du chargement en masse. — _ag1, t1_
@@ -64,10 +64,10 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m25** (à_revérifier) BrefEditor (dart/lib/src/editor.dart) est enveloppé dans un Semantics(textField, multiline, readOnly: !_editable, onTap: focus) sans label (l'hôte peut l'enrober, cf. m12), dont value n'expose le texte de la note que quand les sémantiques sont actives. Sortie clavier sans piège Tab : Ctrl+Tab / Ctrl+Maj+Tab → nextFocus/previousFocus ; Échap arme _leaving (le Tab suivant sort), désarmé par toute autre touche, _focusChanged et _pointerDown. Ctrl/Cmd+Entrée (_activate) ouvre le lien sous le curseur ou coche la tâche de la ligne, trouvée via _syntax.line(line).swaps (donc jamais dans un bloc de code) ; NoteLayout.taskAt donne la cible tactile (44 px). — _a4, t11_
 
 ### dart/lib/src/layout.dart
-- **m18** (à_revérifier) layout.dart : NoteLayout suit dans `_built` les vues réellement construites (ajout dans view(), retrait dans splice, forget, answered, _dropFormula, _dropChart, dispose), si bien que forget/answered/_dropFormula coûtent O(vues construites) ; toute nouvelle voie qui crée ou libère une vue doit tenir `_built` à jour. Les ChartFigure sont en cache LRU borné (_maxCharts = 100). — _a4, t7_
+- **m18** (à_revérifier) (dormante : jamais utile, 0/8) layout.dart : NoteLayout suit dans `_built` les vues réellement construites (ajout dans view(), retrait dans splice, forget, answered, _dropFormula, _dropChart, dispose), si bien que forget/answered/_dropFormula coûtent O(vues construites) ; toute nouvelle voie qui crée ou libère une vue doit tenir `_built` à jour. Les ChartFigure sont en cache LRU borné (_maxCharts = 100). — _a4, t7_
 
 ### dart/lib/src/theme.dart
-- **m15** theme.dart : BrefTheme.of choisit explicitement des palettes claires ou sombres (callouts, peers, series ; highlight, diffAdded et diffRemoved fondus sur colors.surface) et BrefTheme.onPeer(color) retourne noir ou blanc pour un contraste WCAG ≥ 4.5:1 : toute nouvelle couleur doit être définie pour les deux thèmes et rester lisible. — _a4, t9_
+- **m15** (dormante : jamais utile, 0/8) theme.dart : BrefTheme.of choisit explicitement des palettes claires ou sombres (callouts, peers, series ; highlight, diffAdded et diffRemoved fondus sur colors.surface) et BrefTheme.onPeer(color) retourne noir ou blanc pour un contraste WCAG ≥ 4.5:1 : toute nouvelle couleur doit être définie pour les deux thèmes et rester lisible. — _a4, t9_
 
 ### md/html.go
 - **m6** md/html.go safeURL lit le schéma avant ':' en ignorant espaces et caractères de contrôle (≤ 0x20, 0x7f), refuse javascript/vbscript/file et n'admet data: que pour data:image/(png|gif|jpeg|webp) suivi de ';' ou ',' (SVG refusé) ; les cas d'attaque sont dans md/html_test.go. md/inline.go : inlineParser.find mémoïse la dernière recherche par sous-chaîne (finds), ce qui évite l'analyse quadratique des balises HTML non fermées (<!--, <?, <![CDATA[). — _a4, t3_
@@ -76,6 +76,9 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m10** meta.go : ReadMeta valide et borne ce qu'il lit du store — positions en unités UTF-16 remappées sur le texte courant (newRemap), ids de fils et de messages valides, uniques et absents du document, nombres bornés (maxThreads 500, maxMessages 200, maxAnchors 64, maxName 256, maxMessage 10000), clés réparties par ot.Keys. Toute nouvelle donnée lue de metaNote doit être validée et bornée de même, avec un test dans meta_test.go. — _a4, t1_
 
 ## décision
+
+### dart/
+- **m34** Le code Dart de bref est formaté par `dart format` à 120 colonnes (`formatter: page_width: 120` dans dart/analysis_options.yaml) et la CI le contrôle (`dart format --output=none --set-exit-if-changed .`, Flutter épinglé 3.47.4) ; décision de l'humain du 2026-12-03. Toute modification Dart ultérieure doit passer `cd dart && dart format .` avant commit. — _orchestra_
 
 ### dart/lib/src/diagram/
 - **m3** (à_revérifier) (dormante : jamais utile, 0/8) Décision produit bref 1.0 (humain, 2026-12-01) : les diagrammes (« Diagrams come next ») utilisent un sous-ensemble Mermaid dans les blocs clôturés ```mermaid et ```diagram, couvrant les organigrammes (flowchart/graph TD/LR/BT/RL) et les diagrammes de séquence (sequenceDiagram), rendus à 100 % en pur Dart/Canvas sans WebView, avec repli en code brut si invalide et entrées figure: true dans le menu `/`. — _orchestra_
