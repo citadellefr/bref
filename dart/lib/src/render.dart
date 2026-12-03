@@ -227,7 +227,7 @@ class RenderNote extends RenderBox {
 
   /// The offset of the box of a task at [local], a point of this box, or
   /// null; within a square of [target] centered on the box.
-  int? taskAt(Offset local, {double target = 44}) => _layout.taskAt(local - Offset(_padding.left, -_viewTop), target: target);
+  int? taskAt(Offset local, {required double target}) => _layout.taskAt(local - Offset(_padding.left, -_viewTop), target: target);
 
   /// The link or picture at [local], a point of this box, or null.
   NoteLink? linkAt(Offset local) => _layout.linkAt(local - Offset(_padding.left, -_viewTop));
