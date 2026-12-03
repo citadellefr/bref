@@ -68,4 +68,16 @@ class BrefStrings {
     String two(int n) => n.toString().padLeft(2, '0');
     return '${at.year}-${two(at.month)}-${two(at.day)} ${two(at.hour)}:${two(at.minute)}';
   }
+
+  String get back => 'Back';
+  String get commentsRegion => comments;
+  String get historyRegion => history;
+  String get suggestionsRegion => 'Suggestions';
+  String get diffAdded => 'Added';
+  String get diffRemoved => 'Removed';
+  String get diffContext => 'Unchanged';
+  String get resolvedLabel => resolved;
+  String get openLink => 'Open link';
+  String get toggleTask => 'Toggle task';
+  String get editorLabel => 'Note editor';
 }

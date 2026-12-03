@@ -22,21 +22,15 @@ class BrefTheme {
     required this.tokens,
     required this.callouts,
     this.headings = const [1.8, 1.5, 1.3, 1.15, 1.05, 1.0],
-    this.series = const [
-      Color(0xFF4263EB),
-      Color(0xFFE8590C),
-      Color(0xFF2F9E44),
-      Color(0xFFD6336C),
-      Color(0xFF7048E8),
-      Color(0xFFF08C00),
-      Color(0xFF1098AD),
-      Color(0xFF5C940D),
-    ],
+    this.series = _lightSeries,
+    this.diffAdded = const Color(0xFFD8F5E0),
+    this.diffRemoved = const Color(0xFFFCE0E0),
   });
 
   factory BrefTheme.of(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
     final text = theme.textTheme.bodyLarge!.copyWith(color: colors.onSurface, height: 1.5);
     return BrefTheme(
       text: text,
@@ -44,11 +38,14 @@ class BrefTheme {
         fontFamily: 'monospace',
         fontFamilyFallback: ['Menlo', 'Consolas', 'DejaVu Sans Mono', 'Liberation Mono', 'Roboto Mono'],
       ),
-      markup: colors.onSurface.withValues(alpha: 0.4),
+      markup: Color.alphaBlend(colors.onSurface.withValues(alpha: dark ? 0.7 : 0.68), colors.surface),
       accent: colors.primary,
       muted: colors.onSurfaceVariant,
       codeBackground: colors.surfaceContainerHighest,
-      highlight: Color.alphaBlend(Colors.amber.withValues(alpha: 0.35), colors.surface),
+      highlight: Color.alphaBlend(
+        (dark ? const Color(0xFFFFB300) : Colors.amber).withValues(alpha: dark ? 0.28 : 0.35),
+        colors.surface,
+      ),
       selection: colors.primary.withValues(alpha: 0.25),
       caret: colors.primary,
       tokens: [
@@ -58,18 +55,79 @@ class BrefTheme {
         colors.secondary,
         Color.lerp(colors.primary, colors.onSurface, 0.5)!,
       ],
-      callouts: [Colors.blue, Colors.teal, Colors.orange, Colors.red, Colors.grey],
-      peers: const [
-        Color(0xFFE8590C),
-        Color(0xFF2F9E44),
-        Color(0xFF7048E8),
-        Color(0xFFD6336C),
-        Color(0xFF1098AD),
-        Color(0xFFF08C00),
-        Color(0xFF4263EB),
-        Color(0xFF5C940D),
-      ],
+      callouts: dark ? _darkCallouts : _lightCallouts,
+      peers: dark ? _darkPeers : _lightPeers,
+      series: dark ? _darkSeries : _lightSeries,
+      diffAdded: Color.alphaBlend(const Color(0xFF2E7D32).withValues(alpha: dark ? 0.3 : 0.18), colors.surface),
+      diffRemoved: Color.alphaBlend(const Color(0xFFC62828).withValues(alpha: dark ? 0.3 : 0.16), colors.surface),
     );
+  }
+
+  static const _lightCallouts = [
+    Color(0xFF1558B0),
+    Color(0xFF0B6E5B),
+    Color(0xFFA84C00),
+    Color(0xFFB71C1C),
+    Color(0xFF525860),
+  ];
+
+  static const _darkCallouts = [
+    Color(0xFF7CB8FF),
+    Color(0xFF5FD3BC),
+    Color(0xFFFFB25E),
+    Color(0xFFFF8A80),
+    Color(0xFFB0B8C2),
+  ];
+
+  static const _lightPeers = [
+    Color(0xFFE8590C),
+    Color(0xFF2F9E44),
+    Color(0xFF7048E8),
+    Color(0xFFD6336C),
+    Color(0xFF1098AD),
+    Color(0xFFF08C00),
+    Color(0xFF4263EB),
+    Color(0xFF5C940D),
+  ];
+
+  static const _darkPeers = [
+    Color(0xFFFF922B),
+    Color(0xFF69DB7C),
+    Color(0xFFB197FC),
+    Color(0xFFF783AC),
+    Color(0xFF3BC9DB),
+    Color(0xFFFFD43B),
+    Color(0xFF748FFC),
+    Color(0xFFA9E34B),
+  ];
+
+  static const _lightSeries = [
+    Color(0xFF4263EB),
+    Color(0xFFE8590C),
+    Color(0xFF2F9E44),
+    Color(0xFFD6336C),
+    Color(0xFF7048E8),
+    Color(0xFFF08C00),
+    Color(0xFF1098AD),
+    Color(0xFF5C940D),
+  ];
+
+  static const _darkSeries = [
+    Color(0xFF748FFC),
+    Color(0xFFFF922B),
+    Color(0xFF69DB7C),
+    Color(0xFFF783AC),
+    Color(0xFFB197FC),
+    Color(0xFFFFD43B),
+    Color(0xFF3BC9DB),
+    Color(0xFFA9E34B),
+  ];
+
+  /// Black or white, whichever reaches the higher WCAG contrast ratio on [color]
+  /// (always ≥ 4.5:1 on any opaque color).
+  static Color onPeer(Color color) {
+    final l = color.computeLuminance();
+    return 1.05 / (l + 0.05) >= (l + 0.05) / 0.05 ? Colors.white : Colors.black;
   }
 
   final TextStyle text;
@@ -98,6 +156,10 @@ class BrefTheme {
 
   /// The colors of the series of a chart, in order.
   final List<Color> series;
+
+  /// Background colors of added and removed lines in a version diff.
+  final Color diffAdded;
+  final Color diffRemoved;
 
   Color peer(int sid) => peers[sid % peers.length];
 
@@ -168,9 +230,27 @@ class BrefTheme {
       listEquals(other.tokens, tokens) &&
       listEquals(other.callouts, callouts) &&
       listEquals(other.headings, headings) &&
-      listEquals(other.series, series);
+      listEquals(other.series, series) &&
+      other.diffAdded == diffAdded &&
+      other.diffRemoved == diffRemoved;
 
   @override
-  int get hashCode => Object.hash(text, monospace, markup, accent, muted, codeBackground, highlight, selection, caret,
-      Object.hashAll(peers), Object.hashAll(tokens), Object.hashAll(callouts), Object.hashAll(headings), Object.hashAll(series));
+  int get hashCode => Object.hash(
+    text,
+    monospace,
+    markup,
+    accent,
+    muted,
+    codeBackground,
+    highlight,
+    selection,
+    caret,
+    Object.hashAll(peers),
+    Object.hashAll(tokens),
+    Object.hashAll(callouts),
+    Object.hashAll(headings),
+    Object.hashAll(series),
+    diffAdded,
+    diffRemoved,
+  );
 }

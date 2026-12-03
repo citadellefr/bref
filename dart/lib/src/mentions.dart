@@ -84,6 +84,8 @@ class MentionMenu extends StatelessWidget {
   final List<String>? steps;
   final VoidCallback? onCancel;
 
+  static const _minButton = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(44, 44)));
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -92,48 +94,66 @@ class MentionMenu extends StatelessWidget {
     final steps = this.steps;
     return CustomSingleChildLayout(
       delegate: _Below(anchor),
-      child: Material(
-        elevation: 4,
-        borderRadius: BorderRadius.circular(8),
-        clipBehavior: Clip.antiAlias,
-        color: theme.colorScheme.surfaceContainer,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 200, maxWidth: 320, maxHeight: 340),
-          child: IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (command != null) _heading(theme, command),
-                if (steps != null) ...[
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (steps.isEmpty) Text(strings.thinking, style: muted),
-                        for (final (i, step) in steps.indexed)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text(
-                              step,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: i == steps.length - 1 ? theme.textTheme.bodySmall : muted,
-                            ),
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        label: strings.suggestionsRegion,
+        child: Material(
+          elevation: 4,
+          borderRadius: BorderRadius.circular(8),
+          clipBehavior: Clip.antiAlias,
+          color: theme.colorScheme.surfaceContainer,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 200, maxWidth: 320, maxHeight: 340),
+            child: IntrinsicWidth(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (command != null) _heading(theme, command),
+                  if (steps != null) ...[
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (steps.isEmpty) Text(strings.thinking, style: muted),
+                              for (final (i, step) in steps.indexed)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text(
+                                    step,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: i == steps.length - 1 ? theme.textTheme.bodySmall : muted,
+                                  ),
+                                ),
+                            ],
                           ),
-                      ],
+                        ),
+                      ),
                     ),
-                  ),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton(onPressed: onCancel, child: Text(strings.cancel)),
-                  ),
-                ] else if (found.isNotEmpty)
-                  Flexible(child: _Rows(found: found, chosen: chosen))
-                else if (note case final note?)
-                  Padding(padding: const EdgeInsets.all(12), child: Text(note, style: muted)),
-              ],
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(style: _minButton, onPressed: onCancel, child: Text(strings.cancel)),
+                    ),
+                  ] else if (found.isNotEmpty)
+                    Flexible(child: _Rows(found: found, chosen: chosen))
+                  else if (note case final note?)
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(12),
+                        child: Semantics(
+                          liveRegion: true,
+                          child: Text(note, style: muted),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
@@ -160,7 +180,12 @@ class MentionMenu extends StatelessWidget {
               style: theme.textTheme.bodyMedium?.copyWith(color: typed.isEmpty ? colors.onSurfaceVariant : null),
             ),
           ),
-          if (busy) const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+          if (busy)
+            Semantics(
+              liveRegion: true,
+              label: strings.thinking,
+              child: const SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+            ),
         ],
       ),
     );
@@ -206,28 +231,35 @@ class _RowsState extends State<_Rows> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final (i, p) in widget.found.indexed)
-            InkWell(
-              key: i == widget.chosen ? _chosen : null,
-              canRequestFocus: false,
-              onTap: p.take,
-              child: Container(
-                color: i == widget.chosen ? theme.colorScheme.primary.withValues(alpha: 0.12) : null,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                child: Row(
-                  children: [
-                    if (p.icon != null) ...[SizedBox.square(dimension: 24, child: p.icon), const SizedBox(width: 10)],
-                    Flexible(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(p.text, maxLines: 1, overflow: TextOverflow.ellipsis),
-                          if (p.detail case final detail?)
-                            Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
-                        ],
+            Semantics(
+              container: true,
+              button: true,
+              selected: i == widget.chosen,
+              child: InkWell(
+                key: i == widget.chosen ? _chosen : null,
+                canRequestFocus: false,
+                onTap: p.take,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  alignment: Alignment.centerLeft,
+                  color: i == widget.chosen ? theme.colorScheme.primary.withValues(alpha: 0.12) : null,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(
+                    children: [
+                      if (p.icon != null) ...[SizedBox.square(dimension: 24, child: p.icon), const SizedBox(width: 10)],
+                      Flexible(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(p.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            if (p.detail case final detail?)
+                              Text(detail, maxLines: 1, overflow: TextOverflow.ellipsis, style: muted),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

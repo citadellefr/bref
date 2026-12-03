@@ -5,6 +5,7 @@ import 'history.dart';
 import 'host.dart';
 import 'note_text.dart';
 import 'strings.dart';
+import 'theme.dart';
 
 /// The earlier versions of a note beside it: pick one to see what restoring
 /// it would change, and restore it as an edit like any other.
@@ -23,6 +24,9 @@ class HistoryPane extends StatefulWidget {
 }
 
 class _HistoryPaneState extends State<HistoryPane> {
+  static const _minTarget = BoxConstraints(minWidth: 44, minHeight: 44);
+  static const _minButton = ButtonStyle(minimumSize: WidgetStatePropertyAll(Size(44, 44)));
+
   List<NoteVersion>? _versions;
   Object? _failure;
   NoteVersion? _picked;
@@ -125,44 +129,69 @@ class _HistoryPaneState extends State<HistoryPane> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Material(
-      color: theme.colorScheme.surfaceContainerLow,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-            child: Row(children: [
-              if (_picked != null)
-                IconButton(
-                  iconSize: 18,
-                  tooltip: _s.close,
-                  onPressed: () => setState(() {
-                    _picked = null;
-                    _text = null;
-                    _clearDiff();
-                  }),
-                  icon: const Icon(Icons.arrow_back),
+    final bref = BrefTheme.of(context);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: _s.historyRegion,
+      child: Material(
+        color: theme.colorScheme.surfaceContainerLow,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
+              child: Row(children: [
+                if (_picked != null)
+                  IconButton(
+                    iconSize: 18,
+                    constraints: _minTarget,
+                    tooltip: _s.back,
+                    onPressed: () => setState(() {
+                      _picked = null;
+                      _text = null;
+                      _clearDiff();
+                    }),
+                    icon: const Icon(Icons.arrow_back),
+                  ),
+                Icon(Icons.history, size: 18, color: theme.colorScheme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _picked == null ? _s.history : _s.date(_picked!.at),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall,
+                  ),
                 ),
-              Icon(Icons.history, size: 18, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
-              Expanded(child: Text(_picked == null ? _s.history : _s.date(_picked!.at), style: theme.textTheme.titleSmall)),
-              if (widget.onClose != null) IconButton(tooltip: _s.close, iconSize: 18, onPressed: widget.onClose, icon: const Icon(Icons.close)),
-            ]),
-          ),
-          const Divider(height: 1),
-          Expanded(child: _picked == null ? _list(theme) : _preview(theme)),
-        ],
+                if (widget.onClose != null)
+                  IconButton(
+                    tooltip: _s.close,
+                    constraints: _minTarget,
+                    iconSize: 18,
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.close),
+                  ),
+              ]),
+            ),
+            const Divider(height: 1),
+            Expanded(child: _picked == null ? _list(theme) : _preview(theme, bref)),
+          ],
+        ),
       ),
     );
   }
 
   Widget _message(ThemeData theme, String text, {VoidCallback? retry}) => Center(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-        if (retry != null) TextButton(onPressed: retry, child: Text(_s.retry)),
+        Semantics(
+          liveRegion: true,
+          child: Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+        ),
+        if (retry != null)
+          TextButton(style: _minButton, onPressed: retry, child: Text(_s.retry)),
       ]),
     ),
   );
@@ -176,17 +205,22 @@ class _HistoryPaneState extends State<HistoryPane> {
       itemCount: versions.length,
       itemBuilder: (context, i) {
         final v = versions[i];
-        return ListTile(
-          dense: true,
-          title: Text(_s.date(v.at)),
-          subtitle: v.authors.isEmpty ? null : Text(v.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
-          onTap: () => _pick(v),
+        final selected = _picked?.id == v.id;
+        return Semantics(
+          selected: selected,
+          child: ListTile(
+            minTileHeight: 48,
+            selected: selected,
+            title: Text(_s.date(v.at), maxLines: 2, overflow: TextOverflow.ellipsis),
+            subtitle: v.authors.isEmpty ? null : Text(v.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
+            onTap: () => _pick(v),
+          ),
         );
       },
     );
   }
 
-  Widget _preview(ThemeData theme) {
+  Widget _preview(ThemeData theme, BrefTheme bref) {
     if (_readFailure != null) return _message(theme, '$_readFailure', retry: () => _pick(_picked!));
     final text = _text;
     if (text == null) return const Center(child: CircularProgressIndicator());
@@ -209,13 +243,18 @@ class _HistoryPaneState extends State<HistoryPane> {
             : ListView.builder(
                 padding: const EdgeInsets.all(8),
                 itemCount: lines.length,
-                itemBuilder: (context, i) => _line(theme, lines[i]),
+                itemBuilder: (context, i) => _line(theme, bref, lines[i]),
               ),
       ),
       if (_diffChanged && !widget.session.readOnly)
         Padding(
           padding: const EdgeInsets.all(8),
-          child: FilledButton.icon(onPressed: _restore, icon: const Icon(Icons.restore, size: 18), label: Text(_s.restore)),
+          child: FilledButton.icon(
+            style: _minButton,
+            onPressed: _restore,
+            icon: const Icon(Icons.restore, size: 18),
+            label: Text(_s.restore, maxLines: 2, overflow: TextOverflow.ellipsis),
+          ),
         ),
     ]);
   }
@@ -240,17 +279,23 @@ class _HistoryPaneState extends State<HistoryPane> {
     return out;
   }
 
-  Widget _line(ThemeData theme, DiffLine? line) {
+  Widget _line(ThemeData theme, BrefTheme bref, DiffLine? line) {
     if (line == null) return Text('…', style: theme.textTheme.bodySmall);
-    final (color, mark) = switch (line.kind) {
-      DiffKind.added => (Colors.green.withValues(alpha: 0.2), '+'),
-      DiffKind.removed => (Colors.red.withValues(alpha: 0.2), '−'),
-      DiffKind.same => (Colors.transparent, ' '),
+    final (color, mark, kindLabel) = switch (line.kind) {
+      DiffKind.added => (bref.diffAdded, '+', _s.diffAdded),
+      DiffKind.removed => (bref.diffRemoved, '−', _s.diffRemoved),
+      DiffKind.same => (Colors.transparent, ' ', _s.diffContext),
     };
-    return Container(
-      color: color,
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      child: Text('$mark ${line.text}', style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+    return Semantics(
+      container: true,
+      label: '$kindLabel: ${line.text}',
+      child: ExcludeSemantics(
+        child: Container(
+          color: color,
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+          child: Text('$mark ${line.text}', style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace')),
+        ),
+      ),
     );
   }
 }
