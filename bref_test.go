@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -206,6 +207,87 @@ func TestRejectedEditDoesNotPolluteOnSave(t *testing.T) {
 	bob.Expect("saved")
 }
 
+func TestFailedSaveKeepsAuthorsAndLinks(t *testing.T) {
+	var saves [][]string
+	var links [][]Link
+	opt := Options{
+		OnSave:  func(_ string, _ []byte, authors []string) { saves = append(saves, authors) },
+		OnLinks: func(_ string, added []Link) { links = append(links, added) },
+	}
+	doc, f, err := Format(opt)("n.md", []byte("Hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow := f.(trame.Follower)
+	edit := func(at int, text, id string) {
+		e := ot.Edit{{Op: ot.OpTxt, ID: Body, Text: ot.Delta{{Retain: at}, {Insert: text}}}}
+		if err := doc.Apply(e); err != nil {
+			t.Fatal(err)
+		}
+		follow.Follow(doc, e, nil, trame.Peer{ID: id})
+	}
+
+	edit(5, " [[A]]", "1")
+	if _, err := f.Encode(doc.Clone()); err != nil {
+		t.Fatal(err)
+	}
+	if len(saves)+len(links) != 0 {
+		t.Fatalf("Encode told the host: saves %v, links %v", saves, links)
+	}
+
+	edit(11, " [[B]]", "2")
+	clone := doc.Clone()
+	data, err := f.Encode(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.(trame.SavedFile).Saved(clone, data)
+	if want := [][]string{{"1", "2"}}; !slices.EqualFunc(saves, want, slices.Equal) {
+		t.Fatalf("authors = %v, want %v", saves, want)
+	}
+	want := []Link{
+		{Dest: "A", Text: "A", Form: md.LinkWiki, By: "1"},
+		{Dest: "B", Text: "B", Form: md.LinkWiki, By: "2"},
+	}
+	if len(links) != 1 || !slices.Equal(links[0], want) {
+		t.Fatalf("links = %+v, want %+v", links, want)
+	}
+}
+
+func TestStoreFailureDoesNotLoseAuthorsNorLinks(t *testing.T) {
+	store := trametest.NewStore()
+	store.Data["n.md"] = []byte("Hello")
+	saved := make(chan []string, 4)
+	added := make(chan []Link, 4)
+	opt := fast
+	opt.OnSave = func(_ string, _ []byte, authors []string) { saved <- authors }
+	opt.OnLinks = func(_ string, links []Link) { added <- links }
+	h := NewHub(store, opt)
+	alice, _, _ := join(t, h, "n.md", trame.Peer{ID: "1", Client: "a"})
+
+	store.Fail(errors.New("disk full"))
+	alice.Send(`{"t":"op","n":1,"v":0,"d":[{"o":"txt","id":"body","x":[{"r":5},{"i":" [[A]]"}]}]}`)
+	alice.Expect("ack")
+	<-store.Saves
+	select {
+	case a := <-saved:
+		t.Fatalf("OnSave after a failed save: %v", a)
+	case l := <-added:
+		t.Fatalf("OnLinks after a failed save: %+v", l)
+	default:
+	}
+
+	store.Fail(nil)
+	<-store.Saves
+	if got := <-saved; !slices.Equal(got, []string{"1"}) {
+		t.Fatalf("authors = %v, want [1]", got)
+	}
+	want := []Link{{Dest: "A", Text: "A", Form: md.LinkWiki, By: "1"}}
+	if got := <-added; !slices.Equal(got, want) {
+		t.Fatalf("links = %+v, want %+v", got, want)
+	}
+}
+
 func TestCommentOnlyEditDoesNotReparseLinks(t *testing.T) {
 	store := trametest.NewStore()
 	store.Data["n.md"] = []byte("See [[Plan]] and [@Bob](user:2).\n")
@@ -321,11 +403,12 @@ func TestReportDoesNotDropEditBetweenCloneAndEncode(t *testing.T) {
 	follow.Follow(doc, e2, nil, trame.Peer{ID: "2"})
 	doc2 := doc.Clone()
 
-	if _, err := f.Encode(doc1); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.Encode(doc2); err != nil {
-		t.Fatal(err)
+	for _, d := range []*ot.Tree{doc1, doc2} {
+		data, err := f.Encode(d)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.(trame.SavedFile).Saved(d, data)
 	}
 	want := []Link{
 		{Dest: "A", Text: "A", Form: md.LinkWiki, By: "1"},

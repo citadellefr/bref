@@ -82,6 +82,8 @@ func Format(opt Options) trame.Format {
 	}
 }
 
+var _ trame.SavedFile = (*note)(nil)
+
 type note struct {
 	trame.File
 	key     string
@@ -230,10 +232,12 @@ func bodyChanged(e ot.Edit) bool {
 }
 
 func (n *note) Encode(doc *ot.Tree) ([]byte, error) {
-	data, err := n.File.Encode(doc)
-	if err != nil {
-		return nil, err
-	}
+	return n.File.Encode(doc)
+}
+
+// Saved tells the host of the save once the store kept it: failed saves
+// lose neither the authors nor the links.
+func (n *note) Saved(doc *ot.Tree, data []byte) {
 	if n.onLinks != nil {
 		n.report(doc, data)
 	}
@@ -244,7 +248,6 @@ func (n *note) Encode(doc *ot.Tree) ([]byte, error) {
 		n.mu.Unlock()
 		n.onSave(n.key, data, editors)
 	}
-	return data, nil
 }
 
 // report tells the host the links added since the last save. When a
