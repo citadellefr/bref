@@ -49,8 +49,6 @@ func (c *inl) insertAfter(s *inl) {
 	s.parent, s.prev, s.next = c.parent, c, c.next
 	if c.next != nil {
 		c.next.prev = s
-	} else if c.parent != nil {
-		c.parent.last = s
 	}
 	c.next = s
 }
