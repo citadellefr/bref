@@ -82,7 +82,8 @@ class RenderNote extends RenderBox {
   /// far the view must follow.
   double? _anchorTop;
   var _first = 0, _last = -1;
-  final _labels = <String, TextPainter>{};
+  final _labels = <(String, Color), TextPainter>{};
+  TextScaler? _labelScaler;
 
   final _fillPaint = Paint();
   final _underlinePaint = Paint()..strokeWidth = 1;
@@ -225,8 +226,8 @@ class RenderNote extends RenderBox {
   int offsetAt(Offset local) => _layout.offsetAt(local - Offset(_padding.left, -_viewTop));
 
   /// The offset of the box of a task at [local], a point of this box, or
-  /// null.
-  int? taskAt(Offset local) => _layout.taskAt(local - Offset(_padding.left, -_viewTop));
+  /// null; within a square of [target] centered on the box.
+  int? taskAt(Offset local, {double target = 44}) => _layout.taskAt(local - Offset(_padding.left, -_viewTop), target: target);
 
   /// The link or picture at [local], a point of this box, or null.
   NoteLink? linkAt(Offset local) => _layout.linkAt(local - Offset(_padding.left, -_viewTop));
@@ -474,15 +475,25 @@ class RenderNote extends RenderBox {
     _fillPaint.color = color;
     canvas.drawRect(caret, _fillPaint);
     if (name.isEmpty) return;
-    final label = _labels[name] ??= TextPainter(
+    final scaler = _layout.scaler;
+    if (scaler != _labelScaler) {
+      for (final label in _labels.values) {
+        label.dispose();
+      }
+      _labels.clear();
+      _labelScaler = scaler;
+    }
+    final ink = BrefTheme.onPeer(color);
+    final label = _labels[(name, ink)] ??= TextPainter(
       text: TextSpan(
         text: name,
-        style: TextStyle(color: const Color(0xFFFFFFFF), fontSize: 11, fontWeight: FontWeight.w600, height: 1.2),
+        style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w600, height: 1.2),
       ),
       textDirection: TextDirection.ltr,
+      textScaler: scaler,
       maxLines: 1,
       ellipsis: '…',
-    )..layout(maxWidth: 160);
+    )..layout(maxWidth: scaler.scale(160));
     final tag = Rect.fromLTWH(caret.left, caret.top - label.height - 4, label.width + 8, label.height + 4);
     canvas.drawRRect(
       RRect.fromRectAndCorners(tag, topLeft: const Radius.circular(3), topRight: const Radius.circular(3), bottomRight: const Radius.circular(3)),

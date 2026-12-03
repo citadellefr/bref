@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:trame/trame.dart';
 
@@ -160,6 +161,9 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   /// The question a keyword is answering, which nobody edits the note
   /// from here meanwhile.
   _Asking? _asking;
+
+  /// Whether Escape was just pressed: Tab then leaves the editor.
+  var _leaving = false;
   final _mentionMenu = OverlayPortalController();
 
   HostCache? _cache;
@@ -198,7 +202,10 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _scroll.addListener(_scrolled);
     widget.comments?.addListener(_passagesChanged);
     widget.follow?.addListener(_followChanged);
+    SemanticsBinding.instance.addSemanticsEnabledListener(_semanticsChanged);
   }
+
+  void _semanticsChanged() => setState(() {});
 
   @override
   void didChangeDependencies() {
@@ -294,6 +301,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _scroll.removeListener(_scrolled);
     widget.comments?.removeListener(_passagesChanged);
     widget.follow?.removeListener(_followChanged);
+    SemanticsBinding.instance.removeSemanticsEnabledListener(_semanticsChanged);
     _ownFocus?.dispose();
     _input?.close();
     _menu.remove();
@@ -990,14 +998,40 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     layout.reveal(first, last);
   }
 
-  /// Ticks or unticks the box of a task at [local], if there is one.
-  bool _toggleTask(Offset local) {
-    final at = _render?.taskAt(local);
+  /// Ticks or unticks the box of a task at [local], if there is one: a
+  /// finger reaches it from further than a mouse.
+  bool _toggleTask(Offset local, {required bool touch}) {
+    final at = _render?.taskAt(local, target: touch ? 44 : 0);
     if (at == null || !_editable) return false;
-    final done = _text.substring(at + 1, at + 2) != ' ';
-    _edit(at + 1, at + 2, done ? ' ' : 'x');
+    _tick(at);
     return true;
   }
+
+  /// Ticks or unticks the box whose "[" is at [at].
+  void _tick(int at) {
+    final done = _text.substring(at + 1, at + 2) != ' ';
+    _edit(at + 1, at + 2, done ? ' ' : 'x');
+  }
+
+  /// Opens the link at the caret, or else ticks or unticks the task of its
+  /// line, as a click would; whether it did.
+  bool _activate() {
+    final at = _marks.extent;
+    final host = widget.host;
+    final link = _syntax.linkAt(at) ?? (at > 0 ? _syntax.linkAt(at - 1) : null);
+    final uri = host == null || link == null || link.image ? null : linkUri(host, link.dest, wiki: link.wiki);
+    if (uri != null) {
+      host!.open(uri);
+      return true;
+    }
+    final line = _text.lineAt(at);
+    final task = _task.firstMatch(_text.line(line));
+    if (task == null || !_editable) return false;
+    _tick(_text.lineStart(line) + task.end - 3);
+    return true;
+  }
+
+  static final _task = RegExp(r'^(?:[ \t]*>[ \t]?)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\]');
 
   /// The link at [local] a click opens: on a line read as it renders, or
   /// anywhere with the command key.
@@ -1136,6 +1170,13 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     final shift = keys.isShiftPressed;
     final command = _apple ? keys.isMetaPressed : keys.isControlPressed;
     final word = _apple ? keys.isAltPressed : keys.isControlPressed;
+    if (_modifiers.contains(e.logicalKey)) return KeyEventResult.ignored;
+    final leaving = _leaving;
+    _leaving = false;
+    if (e.logicalKey == LogicalKeyboardKey.tab && (keys.isControlPressed || leaving)) {
+      shift ? node.previousFocus() : node.nextFocus();
+      return KeyEventResult.handled;
+    }
     if (_asking != null && e.logicalKey == LogicalKeyboardKey.escape) {
       _stopAsking();
       return KeyEventResult.handled;
@@ -1201,8 +1242,12 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
         if (!_editable) return KeyEventResult.ignored;
         _deleteTo(word ? nextWord(_text, s.extent) : nextCharacter(_text, s.extent));
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter:
+        if (command && _activate()) break;
         if (!_editable) return KeyEventResult.ignored;
         _type('\n');
+      case LogicalKeyboardKey.escape:
+        _leaving = true;
+        return KeyEventResult.ignored;
       case LogicalKeyboardKey.tab:
         if (_tableMove(columns: shift ? -1 : 1)) break;
         if (!_editable) return KeyEventResult.ignored;
@@ -1229,6 +1274,13 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _touch.value = false;
     return KeyEventResult.handled;
   }
+
+  static final _modifiers = LogicalKeyboardKey.expandSynonyms({
+    LogicalKeyboardKey.shift,
+    LogicalKeyboardKey.control,
+    LogicalKeyboardKey.alt,
+    LogicalKeyboardKey.meta,
+  });
 
   // the platform's input
 
@@ -1511,7 +1563,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _unpoint();
     if (e.kind == PointerDeviceKind.mouse &&
         e.buttons == kPrimaryMouseButton &&
-        (_toggleTask(e.localPosition) || _openLink(e.localPosition))) {
+        (_toggleTask(e.localPosition, touch: false) || _openLink(e.localPosition))) {
       return;
     }
     _focus.requestFocus();
@@ -1598,7 +1650,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   void _tapUp(TapUpDetails d) {
     if (d.kind == PointerDeviceKind.mouse) return;
     final render = _render;
-    if (render == null || _toggleTask(d.localPosition)) return;
+    if (render == null || _toggleTask(d.localPosition, touch: true)) return;
     if (_linkAt(d.localPosition) case final uri?) {
       if (!_showCard(uri, d.globalPosition, touch: true)) widget.host!.open(uri);
       return;
@@ -1670,76 +1722,83 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   @override
   Widget build(BuildContext context) {
     final layout = _layout!;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final side = math.max(0.0, (constraints.maxWidth - widget.width) / 2);
-        final padding = widget.padding.copyWith(
-          left: math.max(widget.padding.left, side),
-          right: math.max(widget.padding.right, side),
-        );
-        final editor = Focus(
-          focusNode: _focus,
-          autofocus: widget.autofocus,
-          onKeyEvent: _onKey,
-          child: MouseRegion(
-            cursor: _cursor,
-            onExit: (_) => _unpoint(),
-            child: Scrollbar(
-              controller: _scroll,
-              child: Scrollable(
+    return Semantics(
+      textField: true,
+      multiline: true,
+      readOnly: !_editable,
+      value: SemanticsBinding.instance.semanticsEnabled ? _text.text : null,
+      onTap: _focus.requestFocus,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final side = math.max(0.0, (constraints.maxWidth - widget.width) / 2);
+          final padding = widget.padding.copyWith(
+            left: math.max(widget.padding.left, side),
+            right: math.max(widget.padding.right, side),
+          );
+          final editor = Focus(
+            focusNode: _focus,
+            autofocus: widget.autofocus,
+            onKeyEvent: _onKey,
+            child: MouseRegion(
+              cursor: _cursor,
+              onExit: (_) => _unpoint(),
+              child: Scrollbar(
                 controller: _scroll,
-                axisDirection: AxisDirection.down,
-                viewportBuilder: (context, offset) => Listener(
-                  onPointerDown: _pointerDown,
-                  onPointerSignal: (_) {
-                    widget.follow?.stop();
-                    _unpoint();
-                  },
-                  onPointerHover: _hover,
-                  onPointerMove: _pointerMove,
-                  onPointerUp: _pointerUp,
-                  onPointerCancel: _pointerUp,
-                  child: GestureDetector(
-                    onTapUp: _tapUp,
-                    onLongPressStart: _longPress,
-                    onLongPressMoveUpdate: _longPressMove,
-                    onLongPressEnd: _longPressEnd,
-                    child: NoteViewport(key: _viewport, offset: offset, layout: layout, marks: _marks, padding: padding),
+                child: Scrollable(
+                  controller: _scroll,
+                  axisDirection: AxisDirection.down,
+                  viewportBuilder: (context, offset) => Listener(
+                    onPointerDown: _pointerDown,
+                    onPointerSignal: (_) {
+                      widget.follow?.stop();
+                      _unpoint();
+                    },
+                    onPointerHover: _hover,
+                    onPointerMove: _pointerMove,
+                    onPointerUp: _pointerUp,
+                    onPointerCancel: _pointerUp,
+                    child: GestureDetector(
+                      onTapUp: _tapUp,
+                      onLongPressStart: _longPress,
+                      onLongPressMoveUpdate: _longPressMove,
+                      onLongPressEnd: _longPressEnd,
+                      child: NoteViewport(key: _viewport, offset: offset, layout: layout, marks: _marks, padding: padding),
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        return OverlayPortal(
-          controller: _mentionMenu,
-          overlayChildBuilder: _mentionMenuBuilder,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              // among the text fields of the page: a click here is otherwise
-              // a click outside for the one being left, which takes the focus
-              // back as the editor asks for it
-              TextFieldTapRegion(child: editor),
-              ValueListenableBuilder(
-                valueListenable: _touch,
-                builder: (context, touch, _) => touch
-                    ? SelectionHandles(
-                        marks: _marks,
-                        scroll: _scroll,
-                        note: () => _render,
-                        onDragStart: () {
-                          _menu.remove();
-                          widget.follow?.stop();
-                        },
-                        onMoved: (base, extent) => _select(base, extent: extent, reveal: false),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-            ],
-          ),
-        );
-      },
+          );
+          return OverlayPortal(
+            controller: _mentionMenu,
+            overlayChildBuilder: _mentionMenuBuilder,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                // among the text fields of the page: a click here is otherwise
+                // a click outside for the one being left, which takes the focus
+                // back as the editor asks for it
+                TextFieldTapRegion(child: editor),
+                ValueListenableBuilder(
+                  valueListenable: _touch,
+                  builder: (context, touch, _) => touch
+                      ? SelectionHandles(
+                          marks: _marks,
+                          scroll: _scroll,
+                          note: () => _render,
+                          onDragStart: () {
+                            _menu.remove();
+                            widget.follow?.stop();
+                          },
+                          onMoved: (base, extent) => _select(base, extent: extent, reveal: false),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -70,7 +70,10 @@ The editor shows the note as it reads, the Markdown of the lines being edited
 shown as it is written, with the carets and selections of everyone else;
 `preview: false` shows all of it as written. It keeps the keys of
 text editors, goes on with lists and quotes on Enter, indents them with Tab,
-and undoes this person's edits only.
+and undoes this person's edits only. Ctrl+Tab and Ctrl+Shift+Tab, or Escape
+then Tab and Shift+Tab, move the focus out of the editor; Ctrl+Enter (Cmd+Enter
+on Apple) opens the link at the caret, or ticks the task of its line. To screen
+readers the editor is a multiline text field holding the note.
 
 What links stand for is the app's, through a `BrefHost`:
 

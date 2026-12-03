@@ -830,16 +830,25 @@ class NoteLayout extends ChangeNotifier {
   }
 
   /// The offset of the box of a task at [p], in the coordinates of the
-  /// column, or null.
-  int? taskAt(Offset p) {
-    final i = lineAtY(p.dy);
-    final v = view(i);
-    for (final o in v.ornaments) {
-      if ((o.kind == SwapKind.box || o.kind == SwapKind.doneBox) && o.rect.inflate(4).contains(Offset(p.dx, p.dy - top(i)))) {
-        return text.lineStart(i) + o.column;
+  /// column, or null: a little around the box, or a square of [target]
+  /// centered on it, the nearest box when several are in reach.
+  int? taskAt(Offset p, {double target = 44}) {
+    final reach = math.max(target / 2, 0.0);
+    int? found;
+    var nearest = double.infinity;
+    for (var i = lineAtY(p.dy - reach), last = lineAtY(p.dy + reach); i <= last; i++) {
+      final local = Offset(p.dx, p.dy - top(i));
+      for (final o in view(i).ornaments) {
+        if (o.kind != SwapKind.box && o.kind != SwapKind.doneBox) continue;
+        final zone = o.rect.inflate(4).expandToInclude(Rect.fromCenter(center: o.rect.center, width: target, height: target));
+        final distance = (local - o.rect.center).distance;
+        if (zone.contains(local) && distance < nearest) {
+          nearest = distance;
+          found = text.lineStart(i) + o.column;
+        }
       }
     }
-    return null;
+    return found;
   }
 
   /// The link or picture under [p], in the coordinates of the column, or
