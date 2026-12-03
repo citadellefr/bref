@@ -10,8 +10,12 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 ### dart/lib/src/editor.dart
 - **m13** (à_revérifier) BrefEditor distingue ses propres édits (_local autour de _edit/_replaceAll), les édits distants (flux synchrone _session.authored -> _remoteEdit) et les édits locaux externes (session.undo/redo/restoreText résolus dans _sessionChanged via _pending) ; _pending n'est posé que si le texte de noteBody a effectivement changé (splice != null), évitant tout _select intempestif sur les édits d'attributs seuls ou de fils de commentaires. — _ag6, t6_
 
+### dart/lib/src/syntax.dart
+- **m28** bref/dart : dans LineSyntax, les swaps (start/end) sont relatifs au début de la ligne. Pour trouver la case d'une tâche d'une ligne en tenant compte des blocs de code, filtrer `_syntax.line(i).swaps` sur SwapKind.box/doneBox : la position dans le document est text.lineStart(i) + swap.start. — _ag1, t13_
+
 ### dart/test/a11y_editor_test.dart
 - **m23** bref/dart tests : pour simuler une session en lecture seule avec FakeHub (trame/testing), envelopper le DocTransport de hub.connect et ajouter 'ro': true au message 'hello' (voir _ReadOnly dans dart/test/a11y_editor_test.dart). — _ag1, t11_
+- **m27** bref/dart tests : pour vérifier la couleur d'un texte peint par TextPainter sur un canvas espion, transmettre drawParagraph au canvas réel, recadrer la Picture (translate + drawPicture), puis toImageSync et `await tester.runAsync(image.toByteData)`. La police de test (FlutterTest) peint des glyphes pleins, donc la couleur exacte de l'encre apparaît dans les pixels. — _ag1, t13_
 
 ## piège
 
@@ -23,7 +27,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 
 ### dart/lib/src/editor.dart
 - **m9** (à_revérifier) Dans BrefEditor._changed (editor.dart:342), tout Edit non émis par l'éditeur (y compris session.reply qui ne touche pas noteBody) appelle _select -> _openThreadAt(_marks.extent), ce qui peut changer BrefComments.selected de façon synchrone pendant session.reply() ; dans CommentsPane._sendReply, ne vider _reply que si _opened == thread.id après session.reply(). — _ag5, t5_
-- **m19** (à_revérifier) Dans trame, Node.text (`_flow?.delta`) matérialise tout le Delta du Flow à chaque accès après un édit ; côté éditeur, maintenir les runs d'attributs (`by`) incrémentalement depuis les Deltas de `session.changes` évite de reconstruire un Delta de 1 Mo à chaque frappe (attention : `Op.retain(n, {'by': ''})` supprime l'attribut `by`). — _ag2, t8_
+- **m19** (à_revérifier) (dormante : jamais utile, 0/8) Dans trame, Node.text (`_flow?.delta`) matérialise tout le Delta du Flow à chaque accès après un édit ; côté éditeur, maintenir les runs d'attributs (`by`) incrémentalement depuis les Deltas de `session.changes` évite de reconstruire un Delta de 1 Mo à chaque frappe (attention : `Op.retain(n, {'by': ''})` supprime l'attribut `by`). — _ag2, t8_
 - **m22** bref/dart : flutter/material.dart n'exporte pas SemanticsBinding ; il faut importer package:flutter/semantics.dart (à placer après material.dart pour la règle directives_ordering). — _ag1, t11_
 
 ### dart/lib/src/note_syntax.dart
