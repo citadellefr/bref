@@ -7,7 +7,10 @@ List<List<String>> _pieces(String language, String code, Token kind) {
   final runs = highlight(language, code);
   return [
     for (var i = 0; i < lines.length; i++)
-      [for (final r in runs[i]) if (r.kind == kind) lines[i].substring(r.start, r.end)],
+      [
+        for (final r in runs[i])
+          if (r.kind == kind) lines[i].substring(r.start, r.end),
+      ],
   ];
 }
 
@@ -30,17 +33,29 @@ void main() {
     expect(_flat('go', code, Token.keyword), ['func']);
     expect(_flat('go', code, Token.number), ['0x1F', '2.5e-3']);
     expect(_flat('go', code, Token.comment), ['// fin']);
-    expect(_pieces('go', code, Token.string), [none, none, ['"a\\"b"', '`raw'], ['suite`'], none]);
+    expect(_pieces('go', code, Token.string), [
+      none,
+      none,
+      ['"a\\"b"', '`raw'],
+      ['suite`'],
+      none,
+    ]);
     expect(_flat('go', code, Token.name), ['main']);
   });
 
   test('block comments cut at the end of each line', () {
-    expect(_pieces('js', 'a /* un\n deux */ b', Token.comment), [['/* un'], [' deux */']]);
+    expect(_pieces('js', 'a /* un\n deux */ b', Token.comment), [
+      ['/* un'],
+      [' deux */'],
+    ]);
     expect(_flat('js', '/* ouvert\nencore', Token.comment), ['/* ouvert', 'encore']);
   });
 
   test('a string that is not closed stops at the end of its line', () {
-    expect(_pieces('js', 'x = "ouvert\ny = 1', Token.string), [['"ouvert'], none]);
+    expect(_pieces('js', 'x = "ouvert\ny = 1', Token.string), [
+      ['"ouvert'],
+      none,
+    ]);
     expect(_flat('js', 'x = "ouvert\ny = 1', Token.number), ['1']);
   });
 
@@ -52,7 +67,12 @@ void main() {
   test('Python has docstrings over several lines and hash comments', () {
     const code = 'def f(x):\n    """doc\n    suite"""  # fin\n    return None';
     expect(_flat('py', code, Token.keyword), ['def', 'return', 'None']);
-    expect(_pieces('py', code, Token.string), [none, ['"""doc'], ['    suite"""'], none]);
+    expect(_pieces('py', code, Token.string), [
+      none,
+      ['"""doc'],
+      ['    suite"""'],
+      none,
+    ]);
     expect(_flat('py', code, Token.comment), ['# fin']);
   });
 

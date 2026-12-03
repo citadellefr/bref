@@ -220,7 +220,13 @@ class MathFont {
         final a = at + assembly;
         for (var k = 0; k < _u16(a + 4); k++) {
           final p = a + 6 + 10 * k;
-          parts.add((glyph: _u16(p), start: _u16(p + 2), end: _u16(p + 4), advance: _u16(p + 6), extender: _u16(p + 8) & 1 != 0));
+          parts.add((
+            glyph: _u16(p),
+            start: _u16(p + 2),
+            end: _u16(p + 4),
+            advance: _u16(p + 6),
+            extender: _u16(p + 8) & 1 != 0,
+          ));
         }
       }
       return GlyphConstruction(variants, parts);
@@ -252,7 +258,10 @@ class MathFont {
     final v = math + _u16(math + 8);
     minOverlap = _u16(v);
     final vertical = _u16(v + 6), horizontal = _u16(v + 8);
-    for (final (coverage, first, count, into) in [(_u16(v + 2), 0, vertical, _vertical), (_u16(v + 4), vertical, horizontal, _horizontal)]) {
+    for (final (coverage, first, count, into) in [
+      (_u16(v + 2), 0, vertical, _vertical),
+      (_u16(v + 4), vertical, horizontal, _horizontal),
+    ]) {
       if (coverage == 0) continue;
       final glyphs = _coverage(v + coverage);
       for (var k = 0; k < count && k < glyphs.length; k++) {
@@ -277,7 +286,8 @@ class MathFont {
     final top = _Index(_data, names.end);
     final dict = _dict(top.start(0), top.start(1));
     final strings = dict[17];
-    if (strings == null || dict.containsKey(0x0c1e)) throw const FormatException('CFF outlines of a kind this does not read');
+    if (strings == null || dict.containsKey(0x0c1e))
+      throw const FormatException('CFF outlines of a kind this does not read');
     _charStrings = _Index(_data, cff + strings[0].toInt());
     final private = dict[18];
     if (private != null && private.length == 2) {
@@ -333,9 +343,7 @@ class MathFont {
 
 /// An INDEX of CFF: a list of pieces of data, one after the other.
 class _Index {
-  _Index(this._data, int at)
-      : count = _data.getUint16(at),
-        _offsets = at + 3 {
+  _Index(this._data, int at) : count = _data.getUint16(at), _offsets = at + 3 {
     _size = count == 0 ? 0 : _data.getUint8(at + 2);
     _base = _offsets + (count + 1) * _size - 1;
     end = count == 0 ? at + 2 : start(count);

@@ -9,9 +9,13 @@ void main() {
     final session = localNote('Bonjour');
     addTearDown(session.dispose);
     final editor = GlobalKey<BrefEditorState>();
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: BrefEditor(key: editor, session: session, autofocus: true)),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BrefEditor(key: editor, session: session, autofocus: true),
+        ),
+      ),
+    );
     await tester.pump();
 
     expect(session.loaded, isTrue);
@@ -42,14 +46,20 @@ void main() {
     final field = FocusNode(), note = FocusNode();
     addTearDown(field.dispose);
     addTearDown(note.dispose);
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(
-        body: Column(children: [
-          TextField(focusNode: field),
-          Expanded(child: BrefEditor(session: session, focusNode: note)),
-        ]),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              TextField(focusNode: field),
+              Expanded(
+                child: BrefEditor(session: session, focusNode: note),
+              ),
+            ],
+          ),
+        ),
       ),
-    ));
+    );
     await tester.pump();
 
     await tester.tap(find.byType(TextField));

@@ -35,18 +35,12 @@ class Block {
 List<Block> blocks(BrefStrings s, {DateTime? now}) {
   final today = now ?? DateTime.now();
   String two(int n) => n.toString().padLeft(2, '0');
-  Block heading(int level) =>
-      Block(s.heading(level), Icons.title, '${'#' * level} ', placement: Placement.line);
+  Block heading(int level) => Block(s.heading(level), Icons.title, '${'#' * level} ', placement: Placement.line);
   Block callout(String name, IconData icon, String kind) => Block(name, icon, '> [!$kind]\n> ');
-  Block chart(String name, IconData icon, String type, String rows) => Block(
-    name,
-    icon,
-    '```chart\ntype: $type\ntitle: ',
-    selected: s.chartTitle,
-    after: '\n$rows\n```',
-    figure: true,
-  );
-  final series = '| ${s.category} | ${s.series(1)} | ${s.series(2)} |\n| --- | --- | --- |\n| A | 3 | 5 |\n| B | 4 | 2 |\n| C | 6 | 4 |';
+  Block chart(String name, IconData icon, String type, String rows) =>
+      Block(name, icon, '```chart\ntype: $type\ntitle: ', selected: s.chartTitle, after: '\n$rows\n```', figure: true);
+  final series =
+      '| ${s.category} | ${s.series(1)} | ${s.series(2)} |\n| --- | --- | --- |\n| A | 3 | 5 |\n| B | 4 | 2 |\n| C | 6 | 4 |';
   return [
     heading(1),
     heading(2),
@@ -68,13 +62,32 @@ List<Block> blocks(BrefStrings s, {DateTime? now}) {
     callout(s.calloutTip, Icons.lightbulb_outline, 'tip'),
     callout(s.calloutWarning, Icons.warning_amber, 'warning'),
     callout(s.calloutDanger, Icons.report_outlined, 'danger'),
-    Block(s.formula, Icons.functions, r'$$' '\n', after: '\n' r'$$', figure: true),
+    Block(
+      s.formula,
+      Icons.functions,
+      r'$$'
+      '\n',
+      after:
+          '\n'
+          r'$$',
+      figure: true,
+    ),
     Block(s.inlineFormula, Icons.functions, r'$', after: r'$', placement: Placement.inline, figure: true),
     chart(s.barChart, Icons.bar_chart, 'bar', series),
     chart(s.lineChart, Icons.show_chart, 'line', series),
     chart(s.areaChart, Icons.area_chart, 'area', series),
-    chart(s.pieChart, Icons.pie_chart_outline, 'pie', '| ${s.category} | ${s.series(1)} |\n| --- | --- |\n| A | 3 |\n| B | 4 |\n| C | 6 |'),
-    chart(s.scatterChart, Icons.scatter_plot, 'scatter', '| x | ${s.series(1)} |\n| --- | --- |\n| 1 | 2 |\n| 2 | 3.5 |\n| 3 | 3 |\n| 4 | 6 |'),
+    chart(
+      s.pieChart,
+      Icons.pie_chart_outline,
+      'pie',
+      '| ${s.category} | ${s.series(1)} |\n| --- | --- |\n| A | 3 |\n| B | 4 |\n| C | 6 |',
+    ),
+    chart(
+      s.scatterChart,
+      Icons.scatter_plot,
+      'scatter',
+      '| x | ${s.series(1)} |\n| --- | --- |\n| 1 | 2 |\n| 2 | 3.5 |\n| 3 | 3 |\n| 4 | 6 |',
+    ),
     Block(
       s.flowchart,
       Icons.account_tree_outlined,

@@ -18,7 +18,34 @@ void main() {
 
   test('follows random deltas, and tells which lines they replaced', () {
     final random = Random(7);
-    const pieces = ['a', 'bc', '\n', 'é', '\n\n', '😀', '```\n', '- ', '> ', '---\n', r'$$', '*', '[a]: /b\n', '[a]', '|x|\n|-|\n', '| a | b |\n|:-|-:|\n', '|', '===', '    ', '1. ', '[^a]: ', '[^a]', '> [!tip] ', '```dart\n', '/*', '*/'];
+    const pieces = [
+      'a',
+      'bc',
+      '\n',
+      'é',
+      '\n\n',
+      '😀',
+      '```\n',
+      '- ',
+      '> ',
+      '---\n',
+      r'$$',
+      '*',
+      '[a]: /b\n',
+      '[a]',
+      '|x|\n|-|\n',
+      '| a | b |\n|:-|-:|\n',
+      '|',
+      '===',
+      '    ',
+      '1. ',
+      '[^a]: ',
+      '[^a]',
+      '> [!tip] ',
+      '```dart\n',
+      '/*',
+      '*/',
+    ];
     for (var round = 0; round < 300; round++) {
       var text = 'one\ntwo\n\nthree';
       final t = NoteText('$text\n');
@@ -29,10 +56,12 @@ void main() {
         final insert = random.nextBool() ? pieces[random.nextInt(pieces.length)] : '';
         if (start == end && insert.isEmpty) continue;
         final before = t.lineCount;
-        final splice = t.apply(Delta()
-          ..retain(start)
-          ..delete(end - start)
-          ..insert(insert))!;
+        final splice = t.apply(
+          Delta()
+            ..retain(start)
+            ..delete(end - start)
+            ..insert(insert),
+        )!;
         text = text.substring(0, start) + insert + text.substring(end);
         expect(t.text, text);
         expect(t.lineCount, before - splice.removed + splice.inserted);
@@ -47,11 +76,13 @@ void main() {
 
   test('follows a delta of several ops as one splice', () {
     final t = NoteText('a\nb\nc\nd\n');
-    final splice = t.apply(Delta()
-      ..insert('x\n')
-      ..retain(4)
-      ..delete(2)
-      ..insert('y'))!;
+    final splice = t.apply(
+      Delta()
+        ..insert('x\n')
+        ..retain(4)
+        ..delete(2)
+        ..insert('y'),
+    )!;
     expect(t.text, 'x\na\nb\nyd');
     expect(splice, (index: 0, removed: 4, inserted: 4));
   });
@@ -61,6 +92,13 @@ List<Object?> _marks(LineSyntax s) {
   final t = s.table;
   final table = t == null
       ? null
-      : [t.first, t.last, t.align, [for (final c in t.cells) (c.start, c.end)], t.header, t.delimiter];
+      : [
+          t.first,
+          t.last,
+          t.align,
+          [for (final c in t.cells) (c.start, c.end)],
+          t.header,
+          t.delimiter,
+        ];
   return [s.ends, s.marks, s.heading, s.block, s.callout, table, s.swaps];
 }

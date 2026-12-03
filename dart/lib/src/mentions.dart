@@ -40,8 +40,22 @@ Iterable<Command> commandsStarting(List<Command> commands, String typed) {
 }
 
 const _accents = {
-  'à': 'a', 'â': 'a', 'ä': 'a', 'é': 'e', 'è': 'e', 'ê': 'e', 'ë': 'e', 'î': 'i', 'ï': 'i',
-  'ô': 'o', 'ö': 'o', 'ù': 'u', 'û': 'u', 'ü': 'u', 'ç': 'c', 'ñ': 'n',
+  'à': 'a',
+  'â': 'a',
+  'ä': 'a',
+  'é': 'e',
+  'è': 'e',
+  'ê': 'e',
+  'ë': 'e',
+  'î': 'i',
+  'ï': 'i',
+  'ô': 'o',
+  'ö': 'o',
+  'ù': 'u',
+  'û': 'u',
+  'ü': 'u',
+  'ç': 'c',
+  'ñ': 'n',
 };
 
 /// [text] as any keyboard types it: in lower case, without its accents.
@@ -141,15 +155,14 @@ class MentionMenu extends StatelessWidget {
                       child: TextButton(style: _minButton, onPressed: onCancel, child: Text(strings.cancel)),
                     ),
                   ] else if (found.isNotEmpty)
-                    Flexible(child: _Rows(found: found, chosen: chosen))
+                    Flexible(
+                      child: _Rows(found: found, chosen: chosen),
+                    )
                   else if (note case final note?)
                     Flexible(
                       child: SingleChildScrollView(
                         padding: const EdgeInsets.all(12),
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(note, style: muted),
-                        ),
+                        child: Semantics(liveRegion: true, child: Text(note, style: muted)),
                       ),
                     ),
                 ],
@@ -167,7 +180,9 @@ class MentionMenu extends StatelessWidget {
     final empty = command.answer == null ? strings.searchIn(command.keyword) : strings.questionFor(command.keyword);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: colors.outlineVariant))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+      ),
       child: Row(
         children: [
           Icon(command.icon ?? Icons.alternate_email, size: 18, color: colors.primary),

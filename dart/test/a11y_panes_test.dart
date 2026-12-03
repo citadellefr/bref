@@ -34,23 +34,22 @@ class _HistoryHost extends BrefHost {
 
 void main() {
   group('BrefTheme WCAG contrast (light and dark)', () {
-    for (final (name, themeData) in [
-      ('light', ThemeData.light()),
-      ('dark', ThemeData.dark()),
-    ]) {
+    for (final (name, themeData) in [('light', ThemeData.light()), ('dark', ThemeData.dark())]) {
       testWidgets('$name mode meets WCAG AA contrast ratios', (tester) async {
         late BrefTheme bref;
         late ColorScheme colors;
-        await tester.pumpWidget(MaterialApp(
-          theme: themeData,
-          home: Builder(
-            builder: (context) {
-              bref = BrefTheme.of(context);
-              colors = Theme.of(context).colorScheme;
-              return const SizedBox.shrink();
-            },
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: themeData,
+            home: Builder(
+              builder: (context) {
+                bref = BrefTheme.of(context);
+                colors = Theme.of(context).colorScheme;
+                return const SizedBox.shrink();
+              },
+            ),
           ),
-        ));
+        );
 
         expect(_contrast(bref.markup, colors.surface), greaterThanOrEqualTo(4.5), reason: '$name markup');
         expect(_contrast(colors.onSurface, bref.highlight), greaterThanOrEqualTo(4.5), reason: '$name highlight');
@@ -70,21 +69,29 @@ void main() {
     testWidgets('light and dark modes adapt highlight, callouts, peers, series and diff colors', (tester) async {
       late BrefTheme light;
       late BrefTheme dark;
-      await tester.pumpWidget(MaterialApp(
-        theme: ThemeData.light(),
-        home: Builder(builder: (context) {
-          light = BrefTheme.of(context);
-          return const SizedBox.shrink();
-        }),
-      ));
-      await tester.pumpWidget(MaterialApp(
-        key: const ValueKey('dark'),
-        theme: ThemeData.dark(),
-        home: Builder(builder: (context) {
-          dark = BrefTheme.of(context);
-          return const SizedBox.shrink();
-        }),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData.light(),
+          home: Builder(
+            builder: (context) {
+              light = BrefTheme.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('dark'),
+          theme: ThemeData.dark(),
+          home: Builder(
+            builder: (context) {
+              dark = BrefTheme.of(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
 
       expect(dark.highlight, isNot(light.highlight));
       expect(dark.callouts, isNot(light.callouts));
@@ -133,19 +140,21 @@ void main() {
         comments.startDraft(const TextRange(start: 11, end: 16));
         comments.select(t1);
 
-        await tester.pumpWidget(MaterialApp(
-          theme: ThemeData.dark(),
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: SizedBox(
-                width: 300,
-                height: 600,
-                child: CommentsPane(comments: comments, onClose: () {}),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: SizedBox(
+                  width: 300,
+                  height: 600,
+                  child: CommentsPane(comments: comments, onClose: () {}),
+                ),
               ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
 
@@ -202,14 +211,16 @@ void main() {
         final comments = BrefComments(session);
         addTearDown(comments.dispose);
 
-        await tester.pumpWidget(MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: SizedBox(width: 260, height: 400, child: CommentsPane(comments: comments)),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: SizedBox(width: 260, height: 400, child: CommentsPane(comments: comments)),
+              ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
 
@@ -236,22 +247,26 @@ void main() {
         final host = _HistoryHost({'01': 'one\nTHREE'});
         late BrefTheme darkBref;
 
-        await tester.pumpWidget(MaterialApp(
-          theme: ThemeData.dark(),
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: Builder(builder: (context) {
-                darkBref = BrefTheme.of(context);
-                return SizedBox(
-                  width: 300,
-                  height: 500,
-                  child: HistoryPane(session: session, host: host, onClose: () {}),
-                );
-              }),
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: ThemeData.dark(),
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: Builder(
+                  builder: (context) {
+                    darkBref = BrefTheme.of(context);
+                    return SizedBox(
+                      width: 300,
+                      height: 500,
+                      child: HistoryPane(session: session, host: host, onClose: () {}),
+                    );
+                  },
+                ),
+              ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
 
@@ -303,14 +318,20 @@ void main() {
         addTearDown(session.dispose);
         final host = _HistoryHost({})..failure = 'Network down';
 
-        await tester.pumpWidget(MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: SizedBox(width: 280, height: 400, child: HistoryPane(session: session, host: host)),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: SizedBox(
+                  width: 280,
+                  height: 400,
+                  child: HistoryPane(session: session, host: host),
+                ),
+              ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
 
@@ -332,23 +353,25 @@ void main() {
           Proposal('Bob Builder', () {}, detail: 'Engineering'),
         ];
 
-        await tester.pumpWidget(MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 500,
-                child: MentionMenu(
-                  anchor: const Rect.fromLTWH(16, 40, 2, 20),
-                  found: proposals,
-                  chosen: 1,
-                  strings: const BrefStrings(),
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: SizedBox(
+                  width: 400,
+                  height: 500,
+                  child: MentionMenu(
+                    anchor: const Rect.fromLTWH(16, 40, 2, 20),
+                    found: proposals,
+                    chosen: 1,
+                    strings: const BrefStrings(),
+                  ),
                 ),
               ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
 
@@ -375,47 +398,51 @@ void main() {
     testWidgets('liveRegion on note and steps with textScaler 2.0x without overflow', (tester) async {
       final semantics = tester.ensureSemantics();
       try {
-        await tester.pumpWidget(MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: const Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 500,
-                child: MentionMenu(
-                  anchor: Rect.fromLTWH(16, 40, 2, 20),
-                  found: [],
-                  chosen: 0,
-                  strings: BrefStrings(),
-                  note: 'No result',
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: const Scaffold(
+                body: SizedBox(
+                  width: 400,
+                  height: 500,
+                  child: MentionMenu(
+                    anchor: Rect.fromLTWH(16, 40, 2, 20),
+                    found: [],
+                    chosen: 0,
+                    strings: BrefStrings(),
+                    note: 'No result',
+                  ),
                 ),
               ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
         expect(tester.getSemantics(find.text('No result')).flagsCollection.isLiveRegion, isTrue);
 
-        await tester.pumpWidget(MaterialApp(
-          home: MediaQuery(
-            data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
-            child: Scaffold(
-              body: SizedBox(
-                width: 400,
-                height: 500,
-                child: MentionMenu(
-                  anchor: const Rect.fromLTWH(16, 40, 2, 20),
-                  found: const [],
-                  chosen: 0,
-                  strings: const BrefStrings(),
-                  steps: const ['Searching notes…', 'Reading matches…'],
-                  onCancel: () {},
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+              child: Scaffold(
+                body: SizedBox(
+                  width: 400,
+                  height: 500,
+                  child: MentionMenu(
+                    anchor: const Rect.fromLTWH(16, 40, 2, 20),
+                    found: const [],
+                    chosen: 0,
+                    strings: const BrefStrings(),
+                    steps: const ['Searching notes…', 'Reading matches…'],
+                    onCancel: () {},
+                  ),
                 ),
               ),
             ),
           ),
-        ));
+        );
         await tester.pump();
         expect(tester.takeException(), isNull);
         expect(tester.getSemantics(find.text('Reading matches…')).flagsCollection.isLiveRegion, isTrue);

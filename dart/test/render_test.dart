@@ -68,22 +68,23 @@ void main() {
     layouts.clear();
   });
 
-  Widget viewport(
-    NoteLayout layout,
-    NoteMarks marks, {
-    ViewportOffset? offset,
-    EdgeInsets padding = EdgeInsets.zero,
-  }) => Directionality(
-    textDirection: TextDirection.ltr,
-    child: Align(
-      alignment: Alignment.topLeft,
-      child: SizedBox(
-        width: 300,
-        height: 200,
-        child: NoteViewport(offset: offset ?? ViewportOffset.zero(), layout: layout, marks: marks, padding: padding),
-      ),
-    ),
-  );
+  Widget viewport(NoteLayout layout, NoteMarks marks, {ViewportOffset? offset, EdgeInsets padding = EdgeInsets.zero}) =>
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(
+            width: 300,
+            height: 200,
+            child: NoteViewport(
+              offset: offset ?? ViewportOffset.zero(),
+              layout: layout,
+              marks: marks,
+              padding: padding,
+            ),
+          ),
+        ),
+      );
 
   RenderNote renderNote(WidgetTester tester) => tester.renderObject<RenderNote>(find.byType(NoteViewport));
 
@@ -107,7 +108,9 @@ void main() {
     expect(padded.left - plain.left, 12);
     expect(padded.top - plain.top, -4);
 
-    await tester.pumpWidget(viewport(layout, marks, offset: ViewportOffset.fixed(30), padding: const EdgeInsets.fromLTRB(20, 4, 0, 0)));
+    await tester.pumpWidget(
+      viewport(layout, marks, offset: ViewportOffset.fixed(30), padding: const EdgeInsets.fromLTRB(20, 4, 0, 0)),
+    );
     expect(renderNote(tester).caretRect(3).top - padded.top, -30);
     expect(renderNote(tester).contentCaretRect(3).top - renderNote(tester).caretRect(3).top, 30);
   });
@@ -194,7 +197,8 @@ void main() {
 
   testWidgets('the name over the caret of someone follows the scale of the text', (tester) async {
     final layout = layoutOf('un deux trois');
-    final marks = NoteMarks()..peers = const [(sid: 1, name: 'Zoé', base: 3, extent: 3), (sid: 1, name: '', base: 7, extent: 7)];
+    final marks = NoteMarks()
+      ..peers = const [(sid: 1, name: 'Zoé', base: 3, extent: 3), (sid: 1, name: '', base: 7, extent: 7)];
     await tester.pumpWidget(viewport(layout, marks));
     final color = _theme.peer(1).toARGB32();
     List<RRect> tags() => paint(tester).rrects.where((r) => r.$2 == color).map((r) => r.$1).toList();

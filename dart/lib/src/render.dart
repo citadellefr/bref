@@ -37,7 +37,13 @@ class NoteMarks extends ChangeNotifier {
 /// The note scrolled by [offset]: the lines in view laid out and drawn,
 /// with what [marks] holds over them.
 class NoteViewport extends LeafRenderObjectWidget {
-  const NoteViewport({super.key, required this.offset, required this.layout, required this.marks, required this.padding});
+  const NoteViewport({
+    super.key,
+    required this.offset,
+    required this.layout,
+    required this.marks,
+    required this.padding,
+  });
 
   final ViewportOffset offset;
   final NoteLayout layout;
@@ -62,12 +68,8 @@ typedef _IndexedPassage = ({int order, int from, int to, Color color});
 typedef _PeerRange = ({int from, int to, Color color});
 
 class RenderNote extends RenderBox {
-  RenderNote({
-    required this._offset,
-    required NoteLayout noteLayout,
-    required this._marks,
-    required this._padding,
-  }) : _layout = noteLayout;
+  RenderNote({required this._offset, required NoteLayout noteLayout, required this._marks, required this._padding})
+    : _layout = noteLayout;
 
   /// How far beyond the view lines are laid out, so that scrolling a little
   /// shows lines already measured.
@@ -227,7 +229,8 @@ class RenderNote extends RenderBox {
 
   /// The offset of the box of a task at [local], a point of this box, or
   /// null; within a square of [target] centered on the box.
-  int? taskAt(Offset local, {required double target}) => _layout.taskAt(local - Offset(_padding.left, -_viewTop), target: target);
+  int? taskAt(Offset local, {required double target}) =>
+      _layout.taskAt(local - Offset(_padding.left, -_viewTop), target: target);
 
   /// The link or picture at [local], a point of this box, or null.
   NoteLink? linkAt(Offset local) => _layout.linkAt(local - Offset(_padding.left, -_viewTop));
@@ -442,7 +445,14 @@ class RenderNote extends RenderBox {
         formula?.paint(canvas, Offset(rect.left, rect.top + formula.height));
       case SwapKind.picture:
         final info = _layout.cache?.picture(o.text);
-        if (info != null) paintImage(canvas: canvas, rect: rect, image: info.image, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
+        if (info != null)
+          paintImage(
+            canvas: canvas,
+            rect: rect,
+            image: info.image,
+            fit: BoxFit.fill,
+            filterQuality: FilterQuality.medium,
+          );
       case SwapKind.bar:
         _fillPaint.color = callout == null ? theme.markup : theme.callouts[callout.index];
         canvas.drawRect(Rect.fromLTWH(rect.left + 1, y, 3, h), _fillPaint);
@@ -451,7 +461,10 @@ class RenderNote extends RenderBox {
         canvas.drawRect(Rect.fromLTWH(rect.left, rect.center.dy - 0.5, rect.width, 1), _fillPaint);
       case SwapKind.box || SwapKind.doneBox:
         final side = math.min(rect.width, rect.height) * 0.8;
-        final box = RRect.fromRectAndRadius(Rect.fromCenter(center: rect.center, width: side, height: side), Radius.circular(side / 5));
+        final box = RRect.fromRectAndRadius(
+          Rect.fromCenter(center: rect.center, width: side, height: side),
+          Radius.circular(side / 5),
+        );
         if (kind == SwapKind.box) {
           _boxStrokePaint.color = theme.markup;
           canvas.drawRRect(box, _boxStrokePaint);
@@ -496,7 +509,12 @@ class RenderNote extends RenderBox {
     )..layout(maxWidth: scaler.scale(160));
     final tag = Rect.fromLTWH(caret.left, caret.top - label.height - 4, label.width + 8, label.height + 4);
     canvas.drawRRect(
-      RRect.fromRectAndCorners(tag, topLeft: const Radius.circular(3), topRight: const Radius.circular(3), bottomRight: const Radius.circular(3)),
+      RRect.fromRectAndCorners(
+        tag,
+        topLeft: const Radius.circular(3),
+        topRight: const Radius.circular(3),
+        bottomRight: const Radius.circular(3),
+      ),
       _fillPaint,
     );
     label.paint(canvas, tag.topLeft + const Offset(4, 2));

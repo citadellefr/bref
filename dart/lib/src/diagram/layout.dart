@@ -5,14 +5,15 @@ import 'package:flutter/painting.dart';
 import 'spec.dart';
 
 /// Factory used by layout engines to construct and track [TextPainter]s.
-typedef DiagramTextFactory = TextPainter Function(
-  String text, {
-  required double scale,
-  required double maxWidth,
-  FontWeight fontWeight,
-  int maxLines,
-  TextAlign align,
-});
+typedef DiagramTextFactory =
+    TextPainter Function(
+      String text, {
+      required double scale,
+      required double maxWidth,
+      FontWeight fontWeight,
+      int maxLines,
+      TextAlign align,
+    });
 
 // ---------------------------------------------------------------------------
 // Flowchart layout
@@ -20,10 +21,7 @@ typedef DiagramTextFactory = TextPainter Function(
 
 /// One straight or cubic Bezier segment of a routed edge.
 class EdgeSegment {
-  const EdgeSegment.line(this.p0, this.p1)
-      : c1 = p0,
-        c2 = p1,
-        isCubic = false;
+  const EdgeSegment.line(this.p0, this.p1) : c1 = p0, c2 = p1, isCubic = false;
 
   const EdgeSegment.cubic(this.p0, this.c1, this.c2, this.p1) : isCubic = true;
 
@@ -33,13 +31,10 @@ class EdgeSegment {
   final Offset p1;
   final bool isCubic;
 
-  EdgeSegment shift(Offset d) => isCubic
-      ? EdgeSegment.cubic(p0 + d, c1 + d, c2 + d, p1 + d)
-      : EdgeSegment.line(p0 + d, p1 + d);
+  EdgeSegment shift(Offset d) =>
+      isCubic ? EdgeSegment.cubic(p0 + d, c1 + d, c2 + d, p1 + d) : EdgeSegment.line(p0 + d, p1 + d);
 
-  Offset get midpoint => isCubic
-      ? p0 * 0.125 + c1 * 0.375 + c2 * 0.375 + p1 * 0.125
-      : (p0 + p1) * 0.5;
+  Offset get midpoint => isCubic ? p0 * 0.125 + c1 * 0.375 + c2 * 0.375 + p1 * 0.125 : (p0 + p1) * 0.5;
 
   double get endAngle {
     final dx = isCubic ? p1.dx - c2.dx : p1.dx - p0.dx;
@@ -52,11 +47,7 @@ class EdgeSegment {
 }
 
 class PlacedSubgraph {
-  const PlacedSubgraph({
-    required this.rect,
-    required this.title,
-    required this.titleAt,
-  });
+  const PlacedSubgraph({required this.rect, required this.title, required this.titleAt});
 
   final Rect rect;
   final TextPainter title;
@@ -64,12 +55,7 @@ class PlacedSubgraph {
 }
 
 class PlacedFlowNode {
-  const PlacedFlowNode({
-    required this.node,
-    required this.rect,
-    required this.label,
-    required this.labelAt,
-  });
+  const PlacedFlowNode({required this.node, required this.rect, required this.label, required this.labelAt});
 
   final FlowNode node;
   final Rect rect;
@@ -78,13 +64,7 @@ class PlacedFlowNode {
 }
 
 class PlacedFlowEdge {
-  const PlacedFlowEdge({
-    required this.edge,
-    required this.segment,
-    this.label,
-    this.labelBg,
-    this.labelAt,
-  });
+  const PlacedFlowEdge({required this.edge, required this.segment, this.label, this.labelBg, this.labelAt});
 
   final FlowEdge edge;
   final EdgeSegment segment;
@@ -94,12 +74,7 @@ class PlacedFlowEdge {
 }
 
 class FlowchartLayout {
-  const FlowchartLayout({
-    required this.size,
-    required this.subgraphs,
-    required this.nodes,
-    required this.edges,
-  });
+  const FlowchartLayout({required this.size, required this.subgraphs, required this.nodes, required this.edges});
 
   final Size size;
   final List<PlacedSubgraph> subgraphs;
@@ -108,28 +83,16 @@ class FlowchartLayout {
 }
 
 /// Computes a deterministic, bounded 4-pass Sugiyama layout for [spec].
-FlowchartLayout layoutFlowchart(
-  FlowchartSpec spec, {
-  required DiagramTextFactory makeText,
-  required double textScale,
-}) {
+FlowchartLayout layoutFlowchart(FlowchartSpec spec, {required DiagramTextFactory makeText, required double textScale}) {
   final n = spec.nodes.length;
-  final indexById = <String, int>{
-    for (var i = 0; i < n; i++) spec.nodes[i].id: i,
-  };
+  final indexById = <String, int>{for (var i = 0; i < n; i++) spec.nodes[i].id: i};
 
   final labelMaxWidth = math.max(180.0, 180.0 * textScale);
   final nodePainters = <TextPainter>[];
   final nodeSizes = <Size>[];
 
   for (final node in spec.nodes) {
-    final tp = makeText(
-      node.label,
-      scale: 0.88,
-      maxWidth: labelMaxWidth,
-      maxLines: 3,
-      align: TextAlign.center,
-    );
+    final tp = makeText(node.label, scale: 0.88, maxWidth: labelMaxWidth, maxLines: 3, align: TextAlign.center);
     nodePainters.add(tp);
     nodeSizes.add(_nodeSize(node.shape, tp.size));
   }
@@ -286,11 +249,9 @@ FlowchartLayout layoutFlowchart(
   }
 
   // Pass 4: Coordinate assignment.
-  final isVertical = spec.direction == FlowDirection.td ||
-      spec.direction == FlowDirection.tb ||
-      spec.direction == FlowDirection.bt;
-  final flipPrimary =
-      spec.direction == FlowDirection.bt || spec.direction == FlowDirection.rl;
+  final isVertical =
+      spec.direction == FlowDirection.td || spec.direction == FlowDirection.tb || spec.direction == FlowDirection.bt;
+  final flipPrimary = spec.direction == FlowDirection.bt || spec.direction == FlowDirection.rl;
 
   double primaryExtent(int i) => isVertical ? nodeSizes[i].height : nodeSizes[i].width;
   double crossExtent(int i) => isVertical ? nodeSizes[i].width : nodeSizes[i].height;
@@ -389,9 +350,7 @@ FlowchartLayout layoutFlowchart(
   });
 
   // Compute subgraph depths and bounding boxes bottom-up.
-  final sgById = <String, int>{
-    for (var i = 0; i < spec.subgraphs.length; i++) spec.subgraphs[i].id: i,
-  };
+  final sgById = <String, int>{for (var i = 0; i < spec.subgraphs.length; i++) spec.subgraphs[i].id: i};
   final sgDepth = List<int>.filled(spec.subgraphs.length, 0);
   for (var i = 0; i < spec.subgraphs.length; i++) {
     var d = 0;
@@ -439,12 +398,7 @@ FlowchartLayout layoutFlowchart(
     const padX = 16.0;
     const padBottom = 14.0;
     final padTop = titleTp.height + 16.0;
-    var rect = Rect.fromLTRB(
-      bounds.left - padX,
-      bounds.top - padTop,
-      bounds.right + padX,
-      bounds.bottom + padBottom,
-    );
+    var rect = Rect.fromLTRB(bounds.left - padX, bounds.top - padTop, bounds.right + padX, bounds.bottom + padBottom);
     final minWidth = titleTp.width + 2 * padX;
     if (rect.width < minWidth) {
       final extra = (minWidth - rect.width) / 2;
@@ -463,13 +417,7 @@ FlowchartLayout layoutFlowchart(
   final pairSeen = <(int, int), int>{};
 
   // Route edges.
-  final rawEdges = <({
-    FlowEdge edge,
-    EdgeSegment segment,
-    TextPainter? label,
-    Rect? labelBg,
-    Offset? labelAt,
-  })>[];
+  final rawEdges = <({FlowEdge edge, EdgeSegment segment, TextPainter? label, Rect? labelBg, Offset? labelAt})>[];
 
   var backEdgeLane = 0;
   for (var i = 0; i < edgeCount; i++) {
@@ -545,12 +493,7 @@ FlowchartLayout layoutFlowchart(
           segment = EdgeSegment.line(p0, p1);
         } else {
           final midY = (p0.dy + p1.dy) / 2;
-          segment = EdgeSegment.cubic(
-            p0,
-            Offset(p0.dx + bend, midY),
-            Offset(p1.dx + bend, midY),
-            p1,
-          );
+          segment = EdgeSegment.cubic(p0, Offset(p0.dx + bend, midY), Offset(p1.dx + bend, midY), p1);
         }
       } else {
         final p0 = Offset(flipPrimary ? ru.left : ru.right, ru.center.dy);
@@ -571,12 +514,7 @@ FlowchartLayout layoutFlowchart(
           segment = EdgeSegment.line(p0, p1);
         } else {
           final midX = (p0.dx + p1.dx) / 2;
-          segment = EdgeSegment.cubic(
-            p0,
-            Offset(midX, p0.dy + bend),
-            Offset(midX, p1.dy + bend),
-            p1,
-          );
+          segment = EdgeSegment.cubic(p0, Offset(midX, p0.dy + bend), Offset(midX, p1.dy + bend), p1);
         }
       }
     }
@@ -591,13 +529,7 @@ FlowchartLayout layoutFlowchart(
       labelAt = Offset(mid.dx - tp.width / 2, mid.dy - tp.height / 2);
     }
 
-    rawEdges.add((
-      edge: spec.edges[i],
-      segment: segment,
-      label: tp,
-      labelBg: labelBg,
-      labelAt: labelAt,
-    ));
+    rawEdges.add((edge: spec.edges[i], segment: segment, label: tp, labelBg: labelBg, labelAt: labelAt));
   }
 
   // Compute global bounding box and normalize to positive coordinates with margin.
@@ -650,11 +582,7 @@ FlowchartLayout layoutFlowchart(
     if (rect == null) continue;
     final shifted = rect.shift(shift);
     placedSubgraphs.add(
-      PlacedSubgraph(
-        rect: shifted,
-        title: sgTitlePainters[s],
-        titleAt: Offset(shifted.left + 12.0, shifted.top + 6.0),
-      ),
+      PlacedSubgraph(rect: shifted, title: sgTitlePainters[s], titleAt: Offset(shifted.left + 12.0, shifted.top + 6.0)),
     );
   }
 
@@ -668,10 +596,7 @@ FlowchartLayout layoutFlowchart(
           node: spec.nodes[i],
           rect: rect,
           label: tp,
-          labelAt: Offset(
-            rect.center.dx - tp.width / 2,
-            rect.center.dy - tp.height / 2 + yOffset,
-          ),
+          labelAt: Offset(rect.center.dx - tp.width / 2, rect.center.dy - tp.height / 2 + yOffset),
         );
       }(),
   ];
@@ -699,20 +624,17 @@ Size _nodeSize(FlowNodeShape shape, Size textSize) {
   final tw = textSize.width;
   final th = textSize.height;
   return switch (shape) {
-    FlowNodeShape.rectangle || FlowNodeShape.rounded =>
-      Size(math.max(64.0, tw + 28.0), math.max(36.0, th + 18.0)),
-    FlowNodeShape.stadium =>
-      Size(math.max(72.0, tw + 36.0), math.max(36.0, th + 18.0)),
-    FlowNodeShape.cylinder =>
-      Size(math.max(72.0, tw + 28.0), math.max(48.0, th + 28.0)),
+    FlowNodeShape.rectangle || FlowNodeShape.rounded => Size(math.max(64.0, tw + 28.0), math.max(36.0, th + 18.0)),
+    FlowNodeShape.stadium => Size(math.max(72.0, tw + 36.0), math.max(36.0, th + 18.0)),
+    FlowNodeShape.cylinder => Size(math.max(72.0, tw + 28.0), math.max(48.0, th + 28.0)),
     FlowNodeShape.diamond => Size(
-        math.max(74.0, (tw + 14.0) * 1.5 + (th + 12.0) * 0.9),
-        math.max(54.0, (th + 12.0) * 1.5 + (tw + 14.0) * 0.35),
-      ),
+      math.max(74.0, (tw + 14.0) * 1.5 + (th + 12.0) * 0.9),
+      math.max(54.0, (th + 12.0) * 1.5 + (tw + 14.0) * 0.35),
+    ),
     FlowNodeShape.circle => () {
-        final d = math.max(48.0, math.sqrt(math.pow(tw + 16.0, 2) + math.pow(th + 16.0, 2)) + 6.0);
-        return Size(d, d);
-      }(),
+      final d = math.max(48.0, math.sqrt(math.pow(tw + 16.0, 2) + math.pow(th + 16.0, 2)) + 6.0);
+      return Size(d, d);
+    }(),
   };
 }
 
@@ -767,8 +689,7 @@ void _alignLayerCross(
   }
   // Enforce non-overlap left-to-right.
   for (var k = 1; k < row.length; k++) {
-    final minAllowed =
-        target[k - 1] + (crossExtent(row[k - 1]) + crossExtent(row[k])) / 2 + nodeGap;
+    final minAllowed = target[k - 1] + (crossExtent(row[k - 1]) + crossExtent(row[k])) / 2 + nodeGap;
     if (target[k] < minAllowed) target[k] = minAllowed;
   }
   for (var k = 0; k < row.length; k++) {
@@ -833,11 +754,7 @@ class PlacedActivation {
 }
 
 class PlacedBlockDivider {
-  const PlacedBlockDivider({
-    required this.y,
-    this.label,
-    this.labelAt,
-  });
+  const PlacedBlockDivider({required this.y, this.label, this.labelAt});
 
   final double y;
   final TextPainter? label;
@@ -889,11 +806,7 @@ class PlacedSequenceMessage {
 }
 
 class PlacedSequenceNote {
-  const PlacedSequenceNote({
-    required this.rect,
-    required this.text,
-    required this.textAt,
-  });
+  const PlacedSequenceNote({required this.rect, required this.text, required this.textAt});
 
   final Rect rect;
   final TextPainter text;
@@ -919,15 +832,9 @@ class SequenceLayout {
 }
 
 /// Computes a deterministic layout for a Mermaid `sequenceDiagram`.
-SequenceLayout layoutSequence(
-  SequenceSpec spec, {
-  required DiagramTextFactory makeText,
-  required double textScale,
-}) {
+SequenceLayout layoutSequence(SequenceSpec spec, {required DiagramTextFactory makeText, required double textScale}) {
   final pCount = spec.participants.length;
-  final pIndex = <String, int>{
-    for (var i = 0; i < pCount; i++) spec.participants[i].id: i,
-  };
+  final pIndex = <String, int>{for (var i = 0; i < pCount; i++) spec.participants[i].id: i};
 
   final headerMaxW = math.max(140.0, 140.0 * textScale);
   final pLabels = <TextPainter>[];
@@ -967,13 +874,7 @@ SequenceLayout layoutSequence(
       switch (item) {
         case SequenceMessage():
           if (item.label.isNotEmpty) {
-            final tp = makeText(
-              item.label,
-              scale: 0.80,
-              maxWidth: msgLabelMaxW,
-              maxLines: 2,
-              align: TextAlign.center,
-            );
+            final tp = makeText(item.label, scale: 0.80, maxWidth: msgLabelMaxW, maxLines: 2, align: TextAlign.center);
             msgPainters[item] = tp;
             final a = pIndex[item.from]!;
             final b = pIndex[item.to]!;
@@ -997,13 +898,7 @@ SequenceLayout layoutSequence(
             }
           }
         case SequenceNote():
-          notePainters[item] = makeText(
-            item.text,
-            scale: 0.78,
-            maxWidth: noteMaxW,
-            maxLines: 4,
-            align: TextAlign.left,
-          );
+          notePainters[item] = makeText(item.text, scale: 0.78, maxWidth: noteMaxW, maxLines: 4, align: TextAlign.left);
         case SequenceBlock():
           for (final b in item.branches) {
             measureItems(b.items);
@@ -1041,9 +936,7 @@ SequenceLayout layoutSequence(
 
   void emitActivation(int p, int depth, double yStart, double yEnd) {
     final cx = barCenterX(p, depth);
-    rawActivations.add(
-      Rect.fromLTRB(cx - barWidth / 2, yStart, cx + barWidth / 2, math.max(yEnd, yStart + 12.0)),
-    );
+    rawActivations.add(Rect.fromLTRB(cx - barWidth / 2, yStart, cx + barWidth / 2, math.max(yEnd, yStart + 12.0)));
   }
 
   void walk(List<SequenceItem> items, int depth) {
@@ -1065,14 +958,10 @@ SequenceLayout layoutSequence(
           if (a == b) {
             const loopW = 36.0;
             final loopH = math.max(24.0, (tp?.height ?? 0) + 8.0);
-            final startX = openBars[a].isNotEmpty
-                ? barCenterX(a, openBars[a].length) + barWidth / 2
-                : px[a];
+            final startX = openBars[a].isNotEmpty ? barCenterX(a, openBars[a].length) + barWidth / 2 : px[a];
             final arrowY = y + 6.0;
             if (item.activateTarget) openBars[a].add(arrowY);
-            final labelAt = tp == null
-                ? null
-                : Offset(startX + loopW + 8.0, arrowY + (loopH - tp.height) / 2);
+            final labelAt = tp == null ? null : Offset(startX + loopW + 8.0, arrowY + (loopH - tp.height) / 2);
             rawMessages.add(
               PlacedSequenceMessage(
                 message: item,
@@ -1097,12 +986,8 @@ SequenceLayout layoutSequence(
             final arrowY = y + math.max(10.0, labelH);
             if (item.activateTarget) openBars[b].add(arrowY);
             final dir = b > a ? 1.0 : -1.0;
-            final xFrom = openBars[a].isNotEmpty
-                ? barCenterX(a, openBars[a].length) + dir * barWidth / 2
-                : px[a];
-            final xTo = openBars[b].isNotEmpty
-                ? barCenterX(b, openBars[b].length) - dir * barWidth / 2
-                : px[b];
+            final xFrom = openBars[a].isNotEmpty ? barCenterX(a, openBars[a].length) + dir * barWidth / 2 : px[a];
+            final xTo = openBars[b].isNotEmpty ? barCenterX(b, openBars[b].length) - dir * barWidth / 2 : px[b];
             final midX = (xFrom + xTo) / 2;
             final labelAt = tp == null ? null : Offset(midX - tp.width / 2, arrowY - tp.height - 5.0);
             rawMessages.add(
@@ -1185,10 +1070,7 @@ SequenceLayout layoutSequence(
                 );
           final inset = depth * 8.0;
           final frameLeft = leftBoundBase - 14.0 + inset;
-          final frameRight = math.max(
-            frameLeft + tagW + (condTp?.width ?? 0) + 28.0,
-            rightBoundBase + 14.0 - inset,
-          );
+          final frameRight = math.max(frameLeft + tagW + (condTp?.width ?? 0) + 28.0, rightBoundBase + 14.0 - inset);
           final tagRect = Rect.fromLTWH(frameLeft, topY, tagW, tagH);
           y = topY + tagH + 10.0;
 
@@ -1229,9 +1111,7 @@ SequenceLayout layoutSequence(
               tagLabel: tagTp,
               tagLabelAt: Offset(tagRect.left + 8.0, tagRect.top + (tagH - tagTp.height) / 2),
               conditionLabel: condTp,
-              conditionLabelAt: condTp == null
-                  ? null
-                  : Offset(tagRect.right + 8.0, topY + (tagH - condTp.height) / 2),
+              conditionLabelAt: condTp == null ? null : Offset(tagRect.right + 8.0, topY + (tagH - condTp.height) / 2),
               dividers: dividers,
             ),
           );
@@ -1316,11 +1196,7 @@ SequenceLayout layoutSequence(
         conditionLabelAt: b.conditionLabelAt == null ? null : b.conditionLabelAt! + shift,
         dividers: [
           for (final d in b.dividers)
-            PlacedBlockDivider(
-              y: d.y + dy,
-              label: d.label,
-              labelAt: d.labelAt == null ? null : d.labelAt! + shift,
-            ),
+            PlacedBlockDivider(y: d.y + dy, label: d.label, labelAt: d.labelAt == null ? null : d.labelAt! + shift),
         ],
       ),
   ];
@@ -1341,12 +1217,7 @@ SequenceLayout layoutSequence(
   ];
 
   final placedNotes = [
-    for (final n in rawNotes)
-      PlacedSequenceNote(
-        rect: n.rect.shift(shift),
-        text: n.text,
-        textAt: n.textAt + shift,
-      ),
+    for (final n in rawNotes) PlacedSequenceNote(rect: n.rect.shift(shift), text: n.text, textAt: n.textAt + shift),
   ];
 
   return SequenceLayout(

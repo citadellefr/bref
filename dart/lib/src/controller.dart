@@ -102,12 +102,7 @@ class BrefComments extends ChangeNotifier {
       moved = true;
       _threads = [
         for (final t in _threads)
-          CommentThread(
-            id: t.id,
-            done: t.done,
-            messages: t.messages,
-            ranges: _follow(t.ranges, delta),
-          ),
+          CommentThread(id: t.id, done: t.done, messages: t.messages, ranges: _follow(t.ranges, delta)),
       ];
       if (_draft case final d?) _draft = _follow([d], delta).firstOrNull ?? TextRange.collapsed(d.start);
     }
@@ -124,9 +119,10 @@ class BrefComments extends ChangeNotifier {
   static List<TextRange> _follow(List<TextRange> ranges, Delta delta) => [
     for (final r in ranges)
       if (TextRange(
-        start: delta.transformPosition(r.start, thisFirst: false),
-        end: delta.transformPosition(r.end, thisFirst: true),
-      ) case final moved when !moved.isCollapsed)
+            start: delta.transformPosition(r.start, thisFirst: false),
+            end: delta.transformPosition(r.end, thisFirst: true),
+          )
+          case final moved when !moved.isCollapsed)
         moved,
   ];
 

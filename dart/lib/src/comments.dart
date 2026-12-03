@@ -72,7 +72,8 @@ class CommentThread {
 /// The threads of a note, in the order they were started.
 List<CommentThread> readThreads(Tree doc) {
   final nodes = [
-    for (final n in doc.children('')) if (n.type == _thread) n,
+    for (final n in doc.children(''))
+      if (n.type == _thread) n,
   ];
   if (nodes.isEmpty) return const [];
   final ranges = <String, List<TextRange>>{};
@@ -126,28 +127,36 @@ extension Comments on DocSession {
   /// message, and returns its id; null when it cannot be made.
   String? startThread(int start, int end, String text) {
     final id = randomId();
-    final ok = edit(Edit([
-      Change.text(
-        noteBody,
-        Delta()
-          ..retain(start)
-          ..retain(end - start, {'$_anchor$id': '1'}),
-      ),
-      Change.create(Node(id: id, type: _thread, key: _lastKey(document, ''))),
-      _newMessage(id, text, _lastKey(document, id)),
-    ]));
+    final ok = edit(
+      Edit([
+        Change.text(
+          noteBody,
+          Delta()
+            ..retain(start)
+            ..retain(end - start, {'$_anchor$id': '1'}),
+        ),
+        Change.create(Node(id: id, type: _thread, key: _lastKey(document, ''))),
+        _newMessage(id, text, _lastKey(document, id)),
+      ]),
+    );
     return ok ? id : null;
   }
 
   /// Answers [thread].
-  bool reply(String thread, String text) =>
-      edit(Edit([_newMessage(thread, text, _lastKey(document, thread))]));
+  bool reply(String thread, String text) => edit(Edit([_newMessage(thread, text, _lastKey(document, thread))]));
 
   /// Resolves [thread], or reopens it.
-  bool resolve(String thread, {bool done = true}) =>
-      edit(Edit([Change.set(thread, attributes: {'done': done ? true : null})]));
+  bool resolve(String thread, {bool done = true}) => edit(
+    Edit([
+      Change.set(thread, attributes: {'done': done ? true : null}),
+    ]),
+  );
 
-  bool editMessage(String message, String text) => edit(Edit([Change.set(message, attributes: {'text': text})]));
+  bool editMessage(String message, String text) => edit(
+    Edit([
+      Change.set(message, attributes: {'text': text}),
+    ]),
+  );
 
   /// Deletes a message, and its thread when it was the only one.
   bool deleteMessage(String message) {
@@ -172,13 +181,9 @@ extension Comments on DocSession {
     return edit(Edit([if (!delta.isEmpty) Change.text(noteBody, delta), Change.delete(thread)]));
   }
 
-  Change _newMessage(String thread, String text, String key) => Change.create(Node(
-    id: randomId(),
-    type: _message,
-    parent: thread,
-    key: key,
-    attributes: {'by': id, 'name': name, 'text': text},
-  ));
+  Change _newMessage(String thread, String text, String key) => Change.create(
+    Node(id: randomId(), type: _message, parent: thread, key: key, attributes: {'by': id, 'name': name, 'text': text}),
+  );
 }
 
 String _lastKey(Tree doc, String parent) {

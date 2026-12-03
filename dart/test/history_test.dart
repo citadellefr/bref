@@ -13,7 +13,8 @@ class _Host extends BrefHost {
   Future<List<NoteVersion>> versions() async {
     if (failure != null) throw failure!;
     return [
-      for (final id in stored.keys) NoteVersion(id: id, at: DateTime(2026, 10, 5, 12, int.parse(id)), authors: const ['Alice']),
+      for (final id in stored.keys)
+        NoteVersion(id: id, at: DateTime(2026, 10, 5, 12, int.parse(id)), authors: const ['Alice']),
     ];
   }
 
@@ -23,11 +24,16 @@ class _Host extends BrefHost {
 
 void main() {
   test('a difference of lines keeps what both have', () {
-    String show(List<DiffLine> d) => d.map((l) => '${switch (l.kind) {
-      DiffKind.same => '=',
-      DiffKind.added => '+',
-      DiffKind.removed => '-',
-    }}${l.text}').join(' ');
+    String show(List<DiffLine> d) => d
+        .map(
+          (l) =>
+              '${switch (l.kind) {
+                DiffKind.same => '=',
+                DiffKind.added => '+',
+                DiffKind.removed => '-',
+              }}${l.text}',
+        )
+        .join(' ');
     expect(show(lineDiff(['a', 'b', 'c', 'd'], ['a', 'x', 'c', 'd', 'e'])), '=a -b +x =c =d +e');
     expect(show(lineDiff(['a'], ['a'])), '=a');
     expect(show(lineDiff([], ['a'])), '+a');
@@ -62,8 +68,14 @@ void main() {
     for (final a in samples) {
       for (final b in samples) {
         final d = lineDiff(a, b);
-        expect([for (final l in d) if (l.kind != DiffKind.added) l.text], a);
-        expect([for (final l in d) if (l.kind != DiffKind.removed) l.text], b);
+        expect([
+          for (final l in d)
+            if (l.kind != DiffKind.added) l.text,
+        ], a);
+        expect([
+          for (final l in d)
+            if (l.kind != DiffKind.removed) l.text,
+        ], b);
         expect(d.where((l) => l.kind == DiffKind.same).length, lcsLength(a, b));
       }
     }
@@ -79,8 +91,14 @@ void main() {
     after[after.length - 1] = 'tail changed';
 
     final diff = lineDiff(before, after);
-    expect([for (final l in diff) if (l.kind != DiffKind.added) l.text], before);
-    expect([for (final l in diff) if (l.kind != DiffKind.removed) l.text], after);
+    expect([
+      for (final l in diff)
+        if (l.kind != DiffKind.added) l.text,
+    ], before);
+    expect([
+      for (final l in diff)
+        if (l.kind != DiffKind.removed) l.text,
+    ], after);
     expect(diff.where((l) => l.kind == DiffKind.same).length, 1996);
 
     final bigA = List.generate(2500, (i) => 'a$i');
@@ -129,7 +147,13 @@ void main() {
     addTearDown(session.dispose);
     await tester.runAsync(hub.settle);
     final host = _Host({'01': 'one\ntwo\nthree', '02': 'one\ntwo'});
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPane(session: session, host: host))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HistoryPane(session: session, host: host),
+        ),
+      ),
+    );
     await tester.pump();
     expect(find.text('2026-10-05 12:01'), findsOneWidget);
     expect(find.text('Alice'), findsNWidgets(2));
@@ -156,7 +180,13 @@ void main() {
     final session = DocSession(hub.connect)..start();
     addTearDown(session.dispose);
     final host = _Host({})..failure = 'No network';
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPane(session: session, host: host))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HistoryPane(session: session, host: host),
+        ),
+      ),
+    );
     await tester.pump();
     expect(find.text('No network'), findsOneWidget);
     host.failure = null;
@@ -175,7 +205,13 @@ void main() {
     await tester.runAsync(hub.settle);
 
     final host = _Host({'01': 'one\ntwo\nthree'});
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPane(session: session, host: host))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HistoryPane(session: session, host: host),
+        ),
+      ),
+    );
     await tester.pump();
 
     await tester.tap(find.text('2026-10-05 12:01'));
@@ -220,7 +256,13 @@ void main() {
     final host1 = _Host({'01': 'one\ntwo\nthree'});
     final host2 = _Host({'05': 'fresh'});
 
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPane(session: session1, host: host1))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HistoryPane(session: session1, host: host1),
+        ),
+      ),
+    );
     await tester.pump();
     await tester.tap(find.text('2026-10-05 12:01'));
     await tester.pump();
@@ -228,7 +270,13 @@ void main() {
     expect(find.textContaining('+ three'), findsOneWidget);
 
     // Switching session refreshes the diff and listens only to the new session.
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPane(session: session2, host: host1))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HistoryPane(session: session2, host: host1),
+        ),
+      ),
+    );
     await tester.pump();
     expect(find.text('Same as the note now'), findsOneWidget);
 
@@ -241,7 +289,13 @@ void main() {
     expect(find.textContaining('+ three'), findsOneWidget);
 
     // Switching host resets preview and loads the new host's versions.
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: HistoryPane(session: session2, host: host2))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HistoryPane(session: session2, host: host2),
+        ),
+      ),
+    );
     await tester.pump();
     await tester.pump();
     expect(find.text('2026-10-05 12:05'), findsOneWidget);
@@ -257,9 +311,17 @@ void main() {
     await tester.runAsync(hub.settle);
 
     final host = _Host({'01': after});
-    await tester.pumpWidget(MaterialApp(
-      home: Scaffold(body: SizedBox(width: 400, height: 300, child: HistoryPane(session: session, host: host))),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: 300,
+            child: HistoryPane(session: session, host: host),
+          ),
+        ),
+      ),
+    );
     await tester.pump();
     await tester.tap(find.text('2026-10-05 12:01'));
     await tester.pump();

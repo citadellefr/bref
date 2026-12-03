@@ -94,7 +94,13 @@ class _SelectionHandlesState extends State<SelectionHandles> {
     );
   }
 
-  Widget _handle(BuildContext context, RenderNote note, TextSelectionHandleType type, int offset, {required bool start}) {
+  Widget _handle(
+    BuildContext context,
+    RenderNote note,
+    TextSelectionHandleType type,
+    int offset, {
+    required bool start,
+  }) {
     final caret = note.caretRect(offset);
     final active = _dragging == start;
     if (!active && (caret.isEmpty || caret.bottom < 0 || caret.top > note.size.height)) return const SizedBox.shrink();

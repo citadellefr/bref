@@ -10,7 +10,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _sales = 'type: bar\ntitle: Ventes\ny: k€\n| Mois | Paris | Lyon |\n| --- | --- | --- |\n| Janvier | 12 | 8 |\n| Février | 1 500,5 | -3 |';
+const _sales =
+    'type: bar\ntitle: Ventes\ny: k€\n| Mois | Paris | Lyon |\n| --- | --- | --- |\n| Janvier | 12 | 8 |\n| Février | 1 500,5 | -3 |';
 
 void main() {
   test('a chart is its keys, then a table whose first column names the rows', () {
@@ -34,7 +35,13 @@ void main() {
     expect(spec.series[0].values, [12, -4, null]);
     expect(spec.series[1].values, [null, null, 7]);
     expect(spec.decimal, '.');
-    expect(ChartSpec.parse(r'| a \| b | n |' '\n| c | 1 |')!.series.single.name, 'n');
+    expect(
+      ChartSpec.parse(
+        r'| a \| b | n |'
+        '\n| c | 1 |',
+      )!.series.single.name,
+      'n',
+    );
   });
 
   test('a block that describes no chart is none', () {
@@ -50,20 +57,32 @@ void main() {
 
   testWidgets('every kind of chart is laid out in the width it is given, and drawn', (tester) async {
     late BrefTheme theme;
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
-      theme = BrefTheme.of(context);
-      return const SizedBox();
-    })));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            theme = BrefTheme.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
     final random = Random(3);
     for (final type in ChartType.values) {
       for (final width in [0.0, 200.0, 480.0, 2000.0]) {
         for (var round = 0; round < 8; round++) {
           final rows = random.nextInt(30) + 1, columns = random.nextInt(4) + 1;
-          final source = StringBuffer('type: ${type.name}\ntitle: T\nx: x\ny: y\nstacked: ${round.isEven}\n| x |${' s |' * columns}\n');
+          final source = StringBuffer(
+            'type: ${type.name}\ntitle: T\nx: x\ny: y\nstacked: ${round.isEven}\n| x |${' s |' * columns}\n',
+          );
           for (var r = 0; r < rows; r++) {
             source.write('| ${r * 1.5} |');
             for (var c = 0; c < columns; c++) {
-              source.write(random.nextInt(6) == 0 ? ' |' : ' ${(random.nextDouble() - (round < 4 ? 0 : 0.5)) * pow(10, round - 2)} |');
+              source.write(
+                random.nextInt(6) == 0
+                    ? ' |'
+                    : ' ${(random.nextDouble() - (round < 4 ? 0 : 0.5)) * pow(10, round - 2)} |',
+              );
             }
             source.write('\n');
           }
@@ -84,7 +103,11 @@ void main() {
   testWidgets('a block of chart shows its chart, its source over it while the caret is in it', (tester) async {
     final session = localNote('début\n\n```chart\n$_sales\n```\n\n```chart\nrien\n```');
     addTearDown(session.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BrefEditor(session: session, autofocus: true))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: BrefEditor(session: session, autofocus: true)),
+      ),
+    );
     await tester.pump();
     final layout = tester.widget<NoteViewport>(find.byType(NoteViewport)).layout;
     final shown = layout.view(2);

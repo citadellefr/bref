@@ -63,9 +63,7 @@ void main() {
   });
 
   test('evicts least-recently-used labels', () async {
-    final host = _TestHost(
-      onDescribe: (uri) async => LinkLabel('label:$uri'),
-    );
+    final host = _TestHost(onDescribe: (uri) async => LinkLabel('label:$uri'));
     final cache = HostCache(host, onChanged: (_) {}, onFrame: () {});
     addTearDown(cache.dispose);
 
@@ -130,9 +128,7 @@ void main() {
     final syncFail = _TestCompleter()..fail(Exception('sync failure'));
     final syncOk = _TestCompleter()..emit(makeInfo());
     var attempt = 0;
-    final host2 = _TestHost(
-      onImage: (_) => _TestProvider(attempt++ == 0 ? syncFail : syncOk),
-    );
+    final host2 = _TestHost(onImage: (_) => _TestProvider(attempt++ == 0 ? syncFail : syncOk));
     final cache2 = HostCache(host2, onChanged: (_) {}, onFrame: () {});
     addTearDown(cache2.dispose);
 

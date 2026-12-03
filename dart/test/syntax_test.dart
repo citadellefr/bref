@@ -154,9 +154,10 @@ void main() {
 
   test('a quote opened by [!kind] is a callout, whose title is shown in its color', () {
     const note = '> [!warning]- Attention\n> corps\n>\n> suite\n\n> pas un [!note]';
-    expect([for (var i = 0; i < 6; i++) _line(note, i).callout], [
-      CalloutKind.warning, CalloutKind.warning, CalloutKind.warning, CalloutKind.warning, null, null,
-    ]);
+    expect(
+      [for (var i = 0; i < 6; i++) _line(note, i).callout],
+      [CalloutKind.warning, CalloutKind.warning, CalloutKind.warning, CalloutKind.warning, null, null],
+    );
     expect(_preview(note), '[bar]Attention');
     expect(_preview(note, 1), '[bar]corps');
     expect(_preview('> [!tip]'), '[bar]Tip');

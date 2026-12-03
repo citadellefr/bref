@@ -28,8 +28,14 @@ class _Rects implements ui.Canvas {
 void main() {
   final font = MathFont.parse(File('fonts/latinmodern-math.otf').readAsBytesSync().buffer.asByteData());
 
-  Formula set(String tex, {bool display = false}) =>
-      typeset(tex, font, size: 20, display: display, text: const TextStyle(color: Color(0xFF000000)), error: const Color(0xFFFF0000));
+  Formula set(String tex, {bool display = false}) => typeset(
+    tex,
+    font,
+    size: 20,
+    display: display,
+    text: const TextStyle(color: Color(0xFF000000)),
+    error: const Color(0xFFFF0000),
+  );
 
   test('the font gives its glyphs, their outlines and what its MATH table says', () {
     expect(font.unitsPerEm, 1000);
@@ -78,7 +84,10 @@ void main() {
       0x338,
       0x2032,
     };
-    expect([for (final r in runes) if (font.glyph(r) == 0) r.toRadixString(16)], isEmpty);
+    expect([
+      for (final r in runes)
+        if (font.glyph(r) == 0) r.toRadixString(16),
+    ], isEmpty);
     final lacking = [
       for (final v in Variant.values)
         for (final r in 'AZazhRCeg09ΓΩαωϵϑ∂'.runes)
@@ -178,7 +187,10 @@ void main() {
     expect(display.width, lessThan(inline.width));
     expect(display.height + display.depth, greaterThan(2 * (inline.height + inline.depth) - 10));
     expect(set(r'\int_0^1', display: true).width, greaterThan(set(r'\int', display: true).width));
-    expect(set(r'\int\limits_0^1', display: true).width, moreOrLessEquals(set(r'\int', display: true).width, epsilon: 1));
+    expect(
+      set(r'\int\limits_0^1', display: true).width,
+      moreOrLessEquals(set(r'\int', display: true).width, epsilon: 1),
+    );
     expect(set(r'\lim_{x \to 0}', display: true).depth, greaterThan(set(r'\lim_{x \to 0}').depth));
   });
 
@@ -229,19 +241,95 @@ void main() {
     final brace = set(r'\underbrace{a+b+c+d}_{n}', display: true);
     expect(brace.width, moreOrLessEquals(set('a+b+c+d').width, epsilon: 0.01));
     expect(brace.depth, greaterThan(set(r'\underbrace{a+b+c+d}', display: true).depth));
-    expect(set(r'A \xrightarrow{\text{une longue raison}} B').width, greaterThan(set(r'A \xrightarrow{f} B').width + 40));
+    expect(
+      set(r'A \xrightarrow{\text{une longue raison}} B').width,
+      greaterThan(set(r'A \xrightarrow{f} B').width + 40),
+    );
   });
 
   test('nothing written makes the layout fail', () {
     const pieces = [
-      'x', '1', '+', '=', '^', '_', "'", '{', '}', '[', ']', '(', ')', '|', '&', r'\\', '.', ' ', r'\', '%', '~', 'é', '你',
-      r'\frac', r'\sqrt', r'\left', r'\right', r'\middle', r'\sum', r'\int', r'\hat', r'\widehat', r'\text{a b}',
-      r'\over', r'\choose', r'\not', r'\big', r'\Biggl', r'\color{red}', r'\textcolor{#0af}', r'\displaystyle',
-      r'\scriptscriptstyle', r'\limits', r'\nolimits', r'\xrightarrow', r'\underbrace', r'\overbrace', r'\overline',
-      r'\begin{pmatrix}', r'\end{pmatrix}', r'\begin{cases}', r'\end{cases}', r'\begin{aligned}', r'\end{aligned}',
-      r'\begin{array}{lr}', r'\end{array}', r'\begin{smallmatrix}', r'\substack', r'\operatorname', r'\binom',
-      r'\phantom', r'\boxed', r'\mathbb', r'\mathcal', r'\bf', r'\lim', r'\sin', r'\quad', r'\hspace{1em}', r'\pmod',
-      r'\stackrel', r'\overset', r'\underset', r'\inconnu', r'\langle', r'\|', r'\{', r'\}', r'\vec', r'\dots', r'\prime',
+      'x',
+      '1',
+      '+',
+      '=',
+      '^',
+      '_',
+      "'",
+      '{',
+      '}',
+      '[',
+      ']',
+      '(',
+      ')',
+      '|',
+      '&',
+      r'\\',
+      '.',
+      ' ',
+      r'\',
+      '%',
+      '~',
+      'é',
+      '你',
+      r'\frac',
+      r'\sqrt',
+      r'\left',
+      r'\right',
+      r'\middle',
+      r'\sum',
+      r'\int',
+      r'\hat',
+      r'\widehat',
+      r'\text{a b}',
+      r'\over',
+      r'\choose',
+      r'\not',
+      r'\big',
+      r'\Biggl',
+      r'\color{red}',
+      r'\textcolor{#0af}',
+      r'\displaystyle',
+      r'\scriptscriptstyle',
+      r'\limits',
+      r'\nolimits',
+      r'\xrightarrow',
+      r'\underbrace',
+      r'\overbrace',
+      r'\overline',
+      r'\begin{pmatrix}',
+      r'\end{pmatrix}',
+      r'\begin{cases}',
+      r'\end{cases}',
+      r'\begin{aligned}',
+      r'\end{aligned}',
+      r'\begin{array}{lr}',
+      r'\end{array}',
+      r'\begin{smallmatrix}',
+      r'\substack',
+      r'\operatorname',
+      r'\binom',
+      r'\phantom',
+      r'\boxed',
+      r'\mathbb',
+      r'\mathcal',
+      r'\bf',
+      r'\lim',
+      r'\sin',
+      r'\quad',
+      r'\hspace{1em}',
+      r'\pmod',
+      r'\stackrel',
+      r'\overset',
+      r'\underset',
+      r'\inconnu',
+      r'\langle',
+      r'\|',
+      r'\{',
+      r'\}',
+      r'\vec',
+      r'\dots',
+      r'\prime',
     ];
     final random = Random(7);
     for (var k = 0; k < 3000; k++) {
@@ -320,7 +408,9 @@ void main() {
     );
 
     final lines = <String>[
-      for (var i = 0; i < 500; i++) r'$\text{你}_' '$i\$',
+      for (var i = 0; i < 500; i++)
+        r'$\text{你}_'
+            '$i\$',
       r'$\text{你}_0$',
       r'$\text{你}_{500}$',
     ];
@@ -402,7 +492,8 @@ void main() {
       var cff = 0;
       for (var k = 0; k < d.getUint16(4); k++) {
         final entry = 12 + 16 * k;
-        if (String.fromCharCodes([for (var c = 0; c < 4; c++) d.getUint8(entry + c)]) == 'CFF ') cff = d.getUint32(entry + 8);
+        if (String.fromCharCodes([for (var c = 0; c < 4; c++) d.getUint8(entry + c)]) == 'CFF ')
+          cff = d.getUint32(entry + 8);
       }
       final top = indexEnd(d, cff + d.getUint8(cff + 2));
       var at = indexStart(d, top, 0);
@@ -450,27 +541,100 @@ void main() {
     }
 
     List<double> bounds(List<int> body) {
-      final shape = shapeOf([...numbers([0, 0]), 21, ...body, 14]);
+      final shape = shapeOf([
+        ...numbers([0, 0]),
+        21,
+        ...body,
+        14,
+      ]);
       return [shape.left, shape.right, shape.height, shape.depth];
     }
 
     test('a curve then a line (rcurveline) and a line then a curve (rlinecurve)', () {
-      expect(bounds([...numbers([10, 20, 30, 40, 50, -60, 5, 7]), 24]), [0, 95, 60, 0]);
-      expect(bounds([...numbers([10, 5, 10, 20, 30, -10, 40, 0]), 25]), [0, 90, 25, 0]);
+      expect(
+        bounds([
+          ...numbers([10, 20, 30, 40, 50, -60, 5, 7]),
+          24,
+        ]),
+        [0, 95, 60, 0],
+      );
+      expect(
+        bounds([
+          ...numbers([10, 5, 10, 20, 30, -10, 40, 0]),
+          25,
+        ]),
+        [0, 90, 25, 0],
+      );
     });
 
-    test('curves that start vertically (vvcurveto) or horizontally (hhcurveto), with the odd argument that bends the first', () {
-      expect(bounds([...numbers([5, 10, 20, 30, 40]), 26]), [0, 25, 80, 0]);
-      expect(bounds([...numbers([5, 10, 20, 30, 40, 1, 2, 3, 4]), 26]), [0, 27, 88, 0]);
-      expect(bounds([...numbers([5, 10, 20, 30, 40, 1, 2, 3, 4]), 27]), [0, 77, 38, 0]);
-    });
+    test(
+      'curves that start vertically (vvcurveto) or horizontally (hhcurveto), with the odd argument that bends the first',
+      () {
+        expect(
+          bounds([
+            ...numbers([5, 10, 20, 30, 40]),
+            26,
+          ]),
+          [0, 25, 80, 0],
+        );
+        expect(
+          bounds([
+            ...numbers([5, 10, 20, 30, 40, 1, 2, 3, 4]),
+            26,
+          ]),
+          [0, 27, 88, 0],
+        );
+        expect(
+          bounds([
+            ...numbers([5, 10, 20, 30, 40, 1, 2, 3, 4]),
+            27,
+          ]),
+          [0, 77, 38, 0],
+        );
+      },
+    );
 
     test('the four flexes come back to the line they left', () {
-      expect(bounds([...numbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), 12, 35]), [0, 36, 42, 0]);
-      expect(bounds([...numbers([10, 20, 5, 30, 40, 50, 60]), 12, 34]), [0, 210, 5, 0]);
-      expect(bounds([...numbers([10, 20, 30, -5, 40, 50, 60, -10, 70]), 12, 36]), [0, 260, 20, 0]);
-      expect(bounds([...numbers([10, 0, 10, 0, 10, 0, 10, 0, 10, 5, 7]), 12, 37]), [0, 57, 5, 0]);
-      expect(bounds([...numbers([0, 10, 0, 10, 0, 10, 0, 10, 5, 10, 7]), 12, 37]), [0, 5, 57, 0]);
+      expect(
+        bounds([
+          ...numbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]),
+          12,
+          35,
+        ]),
+        [0, 36, 42, 0],
+      );
+      expect(
+        bounds([
+          ...numbers([10, 20, 5, 30, 40, 50, 60]),
+          12,
+          34,
+        ]),
+        [0, 210, 5, 0],
+      );
+      expect(
+        bounds([
+          ...numbers([10, 20, 30, -5, 40, 50, 60, -10, 70]),
+          12,
+          36,
+        ]),
+        [0, 260, 20, 0],
+      );
+      expect(
+        bounds([
+          ...numbers([10, 0, 10, 0, 10, 0, 10, 0, 10, 5, 7]),
+          12,
+          37,
+        ]),
+        [0, 57, 5, 0],
+      );
+      expect(
+        bounds([
+          ...numbers([0, 10, 0, 10, 0, 10, 0, 10, 5, 10, 7]),
+          12,
+          37,
+        ]),
+        [0, 5, 57, 0],
+      );
     });
 
     test('a number of 16.16 bits is read as a fraction', () {

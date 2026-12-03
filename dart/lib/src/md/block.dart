@@ -294,7 +294,10 @@ class BlockParser {
       final c = _top;
       if (_acceptsLines(c.node.kind)) {
         _addContent(c);
-        if (c.node.kind == MdKind.htmlBlock && c.html >= 1 && c.html <= 5 && _htmlClose[c.html].hasMatch(_line.substring(_offset))) {
+        if (c.node.kind == MdKind.htmlBlock &&
+            c.html >= 1 &&
+            c.html <= 5 &&
+            _htmlClose[c.html].hasMatch(_line.substring(_offset))) {
           _close(here: true);
         }
       } else if (c.node.kind == MdKind.table) {
@@ -309,19 +312,32 @@ class BlockParser {
   }
 
   static bool _maybeSpecial(int c) => switch (c) {
-        0x23 || 0x60 || 0x7E || 0x2A || 0x2B || 0x5F || 0x3D || 0x3C || 0x3E || 0x2D || 0x7C || 0x3A || 0x24 || 0x5B => true,
-        _ => c >= 0x30 && c <= 0x39,
-      };
+    0x23 ||
+    0x60 ||
+    0x7E ||
+    0x2A ||
+    0x2B ||
+    0x5F ||
+    0x3D ||
+    0x3C ||
+    0x3E ||
+    0x2D ||
+    0x7C ||
+    0x3A ||
+    0x24 ||
+    0x5B => true,
+    _ => c >= 0x30 && c <= 0x39,
+  };
 
   static bool _acceptsLines(MdKind k) =>
       k == MdKind.paragraph || k == MdKind.codeBlock || k == MdKind.htmlBlock || k == MdKind.mathBlock;
 
   static bool _canContain(MdKind parent, MdKind child) => switch (parent) {
-        MdKind.document => child != MdKind.item,
-        MdKind.quote || MdKind.item || MdKind.footnoteDef => child != MdKind.item && child != MdKind.footnoteDef,
-        MdKind.list => child == MdKind.item,
-        _ => false,
-      };
+    MdKind.document => child != MdKind.item,
+    MdKind.quote || MdKind.item || MdKind.footnoteDef => child != MdKind.item && child != MdKind.footnoteDef,
+    MdKind.list => child == MdKind.item,
+    _ => false,
+  };
 
   /// Whether an open block goes on on the current line: 0 if it does, 1 if
   /// not, 2 if the line closed it and is done.
@@ -363,7 +379,9 @@ class BlockParser {
           }
           return 0;
         }
-        if (_indent <= 3 && _peek(_nextNonspace) == b.fenceChar && _closingFence(_line, _nextNonspace, b.fenceChar) >= b.fenceLength) {
+        if (_indent <= 3 &&
+            _peek(_nextNonspace) == b.fenceChar &&
+            _closingFence(_line, _nextNonspace, b.fenceChar) >= b.fenceLength) {
           b.node.mark(_start + _nextNonspace, _end);
           _close(here: true);
           return 2;
@@ -408,7 +426,9 @@ class BlockParser {
         _addChild(MdKind.quote, at).node.mark(_start + at, _start + _offset);
         return 1;
       }
-      if (first == 0x5B && syntax & MdSyntax.footnotes != 0 && (c.node.kind == MdKind.document || c.node.kind == MdKind.list && container == 1)) {
+      if (first == 0x5B &&
+          syntax & MdSyntax.footnotes != 0 &&
+          (c.node.kind == MdKind.document || c.node.kind == MdKind.list && container == 1)) {
         final n = _noteMarker(_line, at);
         if (n > 0) {
           _advanceNextNonspace();
@@ -531,7 +551,11 @@ class BlockParser {
       _addChild(MdKind.codeBlock, _offset);
       return 2;
     }
-    if (syntax & MdSyntax.tables != 0 && !_indented && c.node.kind == MdKind.paragraph && !c.tableTried && _openTable(c)) {
+    if (syntax & MdSyntax.tables != 0 &&
+        !_indented &&
+        c.node.kind == MdKind.paragraph &&
+        !c.tableTried &&
+        _openTable(c)) {
       return 2;
     }
     return 0;
@@ -701,7 +725,9 @@ class BlockParser {
     }
   }
 
-  ({bool ordered, String marker, int number, int length, int markerOffset, int padding})? _listMarker(_Block container) {
+  ({bool ordered, String marker, int number, int length, int markerOffset, int padding})? _listMarker(
+    _Block container,
+  ) {
     if (_indent >= 4) return null;
     final at = _nextNonspace;
     final first = _line.codeUnitAt(at);
@@ -748,7 +774,14 @@ class BlockParser {
     } else {
       padding = length + spaces;
     }
-    return (ordered: ordered, marker: marker, number: number, length: length, markerOffset: markerOffset, padding: padding);
+    return (
+      ordered: ordered,
+      marker: marker,
+      number: number,
+      length: length,
+      markerOffset: markerOffset,
+      padding: padding,
+    );
   }
 
   // tables
@@ -802,8 +835,16 @@ class BlockParser {
 
   /// A row of [columns] cells, those missing left empty and those beyond
   /// dropped. [cells] and [pipes] are offsets in [line].
-  MdNode _row(String line, int base, int from, int end, List<Span> cells, List<Span> pipes,
-      {required bool header, required int columns}) {
+  MdNode _row(
+    String line,
+    int base,
+    int from,
+    int end,
+    List<Span> cells,
+    List<Span> pipes, {
+    required bool header,
+    required int columns,
+  }) {
     final r = MdNode(MdKind.row, base + from, end)..header = header;
     for (final s in pipes) {
       r.mark(base + s.start, base + s.end);
@@ -822,7 +863,6 @@ class BlockParser {
     }
     return r;
   }
-
 }
 
 /// The cells of the row [s] holds from [from] on, trimmed, and its pipes. A
@@ -998,6 +1038,7 @@ bool _thematicBreak(String s, int at) {
 }
 
 const _tagName = '[A-Za-z][A-Za-z0-9-]*';
+
 /// The spaces of `\\s` in Go's regular expressions, narrower than Dart's.
 const _s = r'[ \t\n\f\r]';
 const _attribute = '(?:$_s+[a-zA-Z_:][a-zA-Z0-9:._-]*(?:$_s*=$_s*(?:[^"\'=<>`\\x00-\\x20]+|\'[^\']*\'|"[^"]*"))?)';

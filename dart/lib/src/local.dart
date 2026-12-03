@@ -20,7 +20,16 @@ String noteText(DocSession session) {
 /// acknowledgement of each edit.
 class _LocalLink implements DocTransport {
   _LocalLink(this._markdown) {
-    _frame({'t': 'hello', 'sid': 1, 'id': '', 'name': '', 'epoch': 'local', 'v': 0, 'saved': 0, 'peers': const <Object>[]});
+    _frame({
+      't': 'hello',
+      'sid': 1,
+      'id': '',
+      'name': '',
+      'epoch': 'local',
+      'v': 0,
+      'saved': 0,
+      'peers': const <Object>[],
+    });
   }
 
   final String _markdown;
@@ -44,7 +53,12 @@ class _LocalLink implements DocTransport {
     switch (msg['t']) {
       case 'sync':
         final body = Node(id: noteBody, type: 'text', key: 'V', text: Delta([Op.insert('$_markdown\n')]));
-        _frame({'t': 'doc', 'v': _version, 'ack': 0, 'd': Edit([Change.create(body)]).toJson()});
+        _frame({
+          't': 'doc',
+          'v': _version,
+          'ack': 0,
+          'd': Edit([Change.create(body)]).toJson(),
+        });
       case 'op':
         _version++;
         _frame({'t': 'ack', 'n': msg['n'], 'v': _version});

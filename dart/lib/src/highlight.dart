@@ -55,13 +55,21 @@ class _Language {
   final bool ignoreCase;
 }
 
-const _cWords = 'auto break case char const continue default do double else enum extern float for goto if inline int long '
+const _cWords =
+    'auto break case char const continue default do double else enum extern float for goto if inline int long '
     'register return short signed sizeof static struct switch typedef union unsigned void volatile while bool true false NULL '
     'nullptr class namespace new delete template typename public private protected virtual this using try catch throw '
     'operator constexpr override final';
 
-_Language _cLike(String words, {List<String> multi = const [], bool directives = false}) =>
-    _Language(words, line: const ['//'], block: ('/*', '*/'), multi: multi, types: true, calls: true, directives: directives);
+_Language _cLike(String words, {List<String> multi = const [], bool directives = false}) => _Language(
+  words,
+  line: const ['//'],
+  block: ('/*', '*/'),
+  multi: multi,
+  types: true,
+  calls: true,
+  directives: directives,
+);
 
 final _languages = () {
   final js = _cLike(
@@ -352,7 +360,8 @@ List<List<Run>> highlight(String language, String code) {
     final at = l.at != null && c == 64 && i + 1 < n && _isStart(code.codeUnitAt(i + 1));
     if (_isStart(c) || at) {
       var k = i + 1;
-      while (k < n && (_isWord(code.codeUnitAt(k)) || inTag && (code.codeUnitAt(k) == 45 || code.codeUnitAt(k) == 58))) {
+      while (k < n &&
+          (_isWord(code.codeUnitAt(k)) || inTag && (code.codeUnitAt(k) == 45 || code.codeUnitAt(k) == 58))) {
         k++;
       }
       final word = code.substring(i, k);
@@ -379,7 +388,8 @@ List<List<Run>> highlight(String language, String code) {
   return out;
 }
 
-bool _colon(String code, int i, int n) => i < n && code.codeUnitAt(i) == 58 && !(i + 1 < n && code.codeUnitAt(i + 1) == 58);
+bool _colon(String code, int i, int n) =>
+    i < n && code.codeUnitAt(i) == 58 && !(i + 1 < n && code.codeUnitAt(i + 1) == 58);
 
 /// Where the character literal opened by the quote at [i] ends, or null when
 /// it is not one (a lifetime, in Rust).

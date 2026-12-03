@@ -10,7 +10,13 @@ import 'theme.dart';
 /// The earlier versions of a note beside it: pick one to see what restoring
 /// it would change, and restore it as an edit like any other.
 class HistoryPane extends StatefulWidget {
-  const HistoryPane({super.key, required this.session, required this.host, this.strings = const BrefStrings(), this.onClose});
+  const HistoryPane({
+    super.key,
+    required this.session,
+    required this.host,
+    this.strings = const BrefStrings(),
+    this.onClose,
+  });
 
   final DocSession session;
   final BrefHost host;
@@ -141,38 +147,40 @@ class _HistoryPaneState extends State<HistoryPane> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-              child: Row(children: [
-                if (_picked != null)
-                  IconButton(
-                    iconSize: 18,
-                    constraints: _minTarget,
-                    tooltip: _s.back,
-                    onPressed: () => setState(() {
-                      _picked = null;
-                      _text = null;
-                      _clearDiff();
-                    }),
-                    icon: const Icon(Icons.arrow_back),
+              child: Row(
+                children: [
+                  if (_picked != null)
+                    IconButton(
+                      iconSize: 18,
+                      constraints: _minTarget,
+                      tooltip: _s.back,
+                      onPressed: () => setState(() {
+                        _picked = null;
+                        _text = null;
+                        _clearDiff();
+                      }),
+                      icon: const Icon(Icons.arrow_back),
+                    ),
+                  Icon(Icons.history, size: 18, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _picked == null ? _s.history : _s.date(_picked!.at),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
                   ),
-                Icon(Icons.history, size: 18, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    _picked == null ? _s.history : _s.date(_picked!.at),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-                if (widget.onClose != null)
-                  IconButton(
-                    tooltip: _s.close,
-                    constraints: _minTarget,
-                    iconSize: 18,
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.close),
-                  ),
-              ]),
+                  if (widget.onClose != null)
+                    IconButton(
+                      tooltip: _s.close,
+                      constraints: _minTarget,
+                      iconSize: 18,
+                      onPressed: widget.onClose,
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
             ),
             const Divider(height: 1),
             Expanded(child: _picked == null ? _list(theme) : _preview(theme, bref)),
@@ -185,14 +193,16 @@ class _HistoryPaneState extends State<HistoryPane> {
   Widget _message(ThemeData theme, String text, {VoidCallback? retry}) => Center(
     child: SingleChildScrollView(
       padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Semantics(
-          liveRegion: true,
-          child: Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
-        ),
-        if (retry != null)
-          TextButton(style: _minButton, onPressed: retry, child: Text(_s.retry)),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(text, textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
+          ),
+          if (retry != null) TextButton(style: _minButton, onPressed: retry, child: Text(_s.retry)),
+        ],
+      ),
     ),
   );
 
@@ -212,7 +222,9 @@ class _HistoryPaneState extends State<HistoryPane> {
             minTileHeight: 48,
             selected: selected,
             title: Text(_s.date(v.at), maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: v.authors.isEmpty ? null : Text(v.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
+            subtitle: v.authors.isEmpty
+                ? null
+                : Text(v.authors.join(', '), maxLines: 1, overflow: TextOverflow.ellipsis),
             onTap: () => _pick(v),
           ),
         );
@@ -236,27 +248,30 @@ class _HistoryPaneState extends State<HistoryPane> {
     }
     _diffReadOnly = widget.session.readOnly;
     final lines = _diffLines;
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Expanded(
-        child: !_diffChanged
-            ? _message(theme, _s.noChanges)
-            : ListView.builder(
-                padding: const EdgeInsets.all(8),
-                itemCount: lines.length,
-                itemBuilder: (context, i) => _line(theme, bref, lines[i]),
-              ),
-      ),
-      if (_diffChanged && !widget.session.readOnly)
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: FilledButton.icon(
-            style: _minButton,
-            onPressed: _restore,
-            icon: const Icon(Icons.restore, size: 18),
-            label: Text(_s.restore, maxLines: 2, overflow: TextOverflow.ellipsis),
-          ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: !_diffChanged
+              ? _message(theme, _s.noChanges)
+              : ListView.builder(
+                  padding: const EdgeInsets.all(8),
+                  itemCount: lines.length,
+                  itemBuilder: (context, i) => _line(theme, bref, lines[i]),
+                ),
         ),
-    ]);
+        if (_diffChanged && !widget.session.readOnly)
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: FilledButton.icon(
+              style: _minButton,
+              onPressed: _restore,
+              icon: const Icon(Icons.restore, size: 18),
+              label: Text(_s.restore, maxLines: 2, overflow: TextOverflow.ellipsis),
+            ),
+          ),
+      ],
+    );
   }
 
   /// The changes with two lines around each; the rest is left out.

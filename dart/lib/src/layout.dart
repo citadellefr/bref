@@ -45,7 +45,7 @@ class _ChartFigure extends Figure {
 /// A diagram narrowed to fit in [width].
 class _DiagramFigure extends Figure {
   _DiagramFigure(this.diagram, double width)
-      : _scale = width > 0 && diagram.size.width > width ? width / diagram.size.width : 1;
+    : _scale = width > 0 && diagram.size.width > width ? width / diagram.size.width : 1;
 
   final DiagramFigure diagram;
   final double _scale;
@@ -415,7 +415,13 @@ class NoteLayout extends ChangeNotifier {
     final s = syntax.line(i);
     final block = s.figure;
     final below = _preview && !preview && block != null && i == block.last ? _figureView(block, line.length) : null;
-    if (line.isEmpty) return TextView(_painter(TextSpan(text: '', style: _style(0, s.heading))), null, const [], preview: preview);
+    if (line.isEmpty)
+      return TextView(
+        _painter(TextSpan(text: '', style: _style(0, s.heading))),
+        null,
+        const [],
+        preview: preview,
+      );
     var from = 0;
     final span = TextSpan(
       style: _style(0, s.heading),
@@ -432,41 +438,41 @@ class NoteLayout extends ChangeNotifier {
   FigureView? _figureView(FigureLine f, int length) {
     final figure = switch (f.kind) {
       FigureKind.math => switch (_formula(f.source, display: true)) {
-          final formula? => _FormulaFigure(formula),
-          null => null,
-        },
+        final formula? => _FormulaFigure(formula),
+        null => null,
+      },
       FigureKind.chart => switch (_chart(f.source)) {
-          final chart? => _ChartFigure(chart),
-          null => null,
-        },
+        final chart? => _ChartFigure(chart),
+        null => null,
+      },
       FigureKind.diagram => switch (_diagram(f.source)) {
-          final diagram? => _DiagramFigure(diagram, _width),
-          null => null,
-        },
+        final diagram? => _DiagramFigure(diagram, _width),
+        null => null,
+      },
     };
     return figure == null ? null : FigureView(figure, _width, _lineHeight, length);
   }
 
   bool _hasFigure(FigureLine f) => switch (f.kind) {
-        FigureKind.math => _formula(f.source, display: true) != null,
-        FigureKind.chart => _chart(f.source) != null,
-        FigureKind.diagram => _diagram(f.source) != null,
-      };
+    FigureKind.math => _formula(f.source, display: true) != null,
+    FigureKind.chart => _chart(f.source) != null,
+    FigureKind.diagram => _diagram(f.source) != null,
+  };
 
   static const _maxFigures = 100;
 
   /// The chart [source] describes, laid out once; null when it describes none.
   ChartFigure? _chart(String source) => _cached(_charts, source, () {
-        final spec = ChartSpec.parse(source);
-        return spec == null ? null : ChartFigure(spec, width: _width, theme: _theme, scaler: _scaler);
-      });
+    final spec = ChartSpec.parse(source);
+    return spec == null ? null : ChartFigure(spec, width: _width, theme: _theme, scaler: _scaler);
+  });
 
   /// The diagram [source] describes, laid out once; null when it describes
   /// none.
   DiagramFigure? _diagram(String source) => _cached(_diagrams, source, () {
-        final spec = DiagramSpec.parse(source);
-        return spec == null ? null : DiagramFigure(spec, _theme, textScaler: _scaler);
-      });
+    final spec = DiagramSpec.parse(source);
+    return spec == null ? null : DiagramFigure(spec, _theme, textScaler: _scaler);
+  });
 
   /// What [cache] holds for [source], made by [make] the first time; the
   /// least recently used are let go past [_maxFigures].
@@ -532,11 +538,13 @@ class NoteLayout extends ChangeNotifier {
     if (font == null) {
       if (!_awaitsFont) {
         _awaitsFont = true;
-        unawaited(MathFont.load().then((_) {
-          if (_disposed) return;
-          _reset();
-          notifyListeners();
-        }));
+        unawaited(
+          MathFont.load().then((_) {
+            if (_disposed) return;
+            _reset();
+            notifyListeners();
+          }),
+        );
       }
       return null;
     }
@@ -606,9 +614,18 @@ class NoteLayout extends ChangeNotifier {
     for (final swap in s.swaps) {
       if (swap.kind == SwapKind.rule) {
         return TextView(
-          _painter(TextSpan(style: base, children: const [WidgetSpan(child: SizedBox.shrink())]), [
-            PlaceholderDimensions(size: Size(math.max(_width - 1, 1), _lineHeight), alignment: PlaceholderAlignment.middle),
-          ]),
+          _painter(
+            TextSpan(
+              style: base,
+              children: const [WidgetSpan(child: SizedBox.shrink())],
+            ),
+            [
+              PlaceholderDimensions(
+                size: Size(math.max(_width - 1, 1), _lineHeight),
+                alignment: PlaceholderAlignment.middle,
+              ),
+            ],
+          ),
           Int32List.fromList([0, line.length]),
           [(kind: SwapKind.rule, column: swap.start, text: '', formula: null)],
           preview: true,
@@ -669,12 +686,14 @@ class NoteLayout extends ChangeNotifier {
         written(col, swap.start);
         const align = PlaceholderAlignment.baseline;
         c.children.add(const WidgetSpan(child: SizedBox.shrink(), alignment: align, baseline: TextBaseline.alphabetic));
-        c.placeholders.add(PlaceholderDimensions(
-          size: Size(formula.width, formula.height + formula.depth),
-          alignment: align,
-          baseline: TextBaseline.alphabetic,
-          baselineOffset: formula.height,
-        ));
+        c.placeholders.add(
+          PlaceholderDimensions(
+            size: Size(formula.width, formula.height + formula.depth),
+            alignment: align,
+            baseline: TextBaseline.alphabetic,
+            baselineOffset: formula.height,
+          ),
+        );
         c.ornaments.add((kind: swap.kind, column: swap.start, text: swap.text, formula: formula));
         c.toSource.add(swap.start);
         col = swap.end;
@@ -700,8 +719,15 @@ class NoteLayout extends ChangeNotifier {
           final icon = label.icon;
           final glyph = icon == null ? '' : '${String.fromCharCode(icon.codePoint)} ';
           if (icon != null) {
-            final family = icon.fontPackage == null ? icon.fontFamily : 'packages/${icon.fontPackage}/${icon.fontFamily}';
-            c.children.add(TextSpan(text: glyph, style: style.copyWith(fontFamily: family)));
+            final family = icon.fontPackage == null
+                ? icon.fontFamily
+                : 'packages/${icon.fontPackage}/${icon.fontFamily}';
+            c.children.add(
+              TextSpan(
+                text: glyph,
+                style: style.copyWith(fontFamily: family),
+              ),
+            );
           }
           c.children.add(TextSpan(text: label.text, style: style));
           c.toSource.addAll(List.filled(glyph.length + label.text.length, swap.start));
@@ -777,7 +803,8 @@ class NoteLayout extends ChangeNotifier {
     return p..layout(minWidth: math.max(width, 1), maxWidth: math.max(width, 1));
   }
 
-  static TextAlign _textAlign(List<md.Align> align, int column) => switch (column < align.length ? align[column] : md.Align.none) {
+  static TextAlign _textAlign(List<md.Align> align, int column) =>
+      switch (column < align.length ? align[column] : md.Align.none) {
         md.Align.center => TextAlign.center,
         md.Align.right => TextAlign.right,
         _ => TextAlign.left,
@@ -802,7 +829,11 @@ class NoteLayout extends ChangeNotifier {
       for (var k = 0; k < columns && k < cells.length; k++) {
         if (cells[k].start == cells[k].end) continue;
         final c = _content(line, s, cells[k].start, cells[k].end, pictures: false, extra: extra);
-        final p = TextPainter(text: TextSpan(style: _style(extra, 0), children: c.children), textDirection: TextDirection.ltr, textScaler: _scaler);
+        final p = TextPainter(
+          text: TextSpan(style: _style(extra, 0), children: c.children),
+          textDirection: TextDirection.ltr,
+          textScaler: _scaler,
+        );
         if (c.placeholders.isNotEmpty) p.setPlaceholderDimensions(c.placeholders);
         p.layout();
         wanted[k] = math.max(wanted[k], p.width);
@@ -840,8 +871,9 @@ class NoteLayout extends ChangeNotifier {
   }
 
   /// The style of what a folded line still shows.
-  TextStyle get _foldStyle =>
-      _fold ??= _theme.style(Mark.fence | Mark.markup, 0).copyWith(fontSize: (_theme.text.fontSize ?? 16) * 0.7, height: 1.2);
+  TextStyle get _foldStyle => _fold ??= _theme
+      .style(Mark.fence | Mark.markup, 0)
+      .copyWith(fontSize: (_theme.text.fontSize ?? 16) * 0.7, height: 1.2);
 
   TextStyle _style(int marks, int heading) => _styles[marks << 3 | heading] ??= _theme.style(marks, heading);
 
@@ -891,7 +923,9 @@ class NoteLayout extends ChangeNotifier {
       final local = Offset(p.dx, p.dy - top(i));
       for (final o in view(i).ornaments) {
         if (o.kind != SwapKind.box && o.kind != SwapKind.doneBox) continue;
-        final zone = o.rect.inflate(4).expandToInclude(Rect.fromCenter(center: o.rect.center, width: target, height: target));
+        final zone = o.rect
+            .inflate(4)
+            .expandToInclude(Rect.fromCenter(center: o.rect.center, width: target, height: target));
         final distance = (local - o.rect.center).distance;
         if (zone.contains(local) && distance < nearest) {
           nearest = distance;

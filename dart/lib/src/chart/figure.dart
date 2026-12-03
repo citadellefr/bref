@@ -43,15 +43,16 @@ class ChartFigure extends Figure {
     return k < colors.length ? color : color.withValues(alpha: 0.55);
   }
 
-  TextStyle get _small => theme.text.copyWith(fontSize: (theme.text.fontSize ?? 16) * 0.78, height: 1.2, color: theme.muted);
+  TextStyle get _small =>
+      theme.text.copyWith(fontSize: (theme.text.fontSize ?? 16) * 0.78, height: 1.2, color: theme.muted);
 
   TextPainter _text(String text, TextStyle style, double room) => TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-        textScaler: _scaler,
-        maxLines: 1,
-        ellipsis: '…',
-      )..layout(maxWidth: math.max(room, 1));
+    text: TextSpan(text: text, style: style),
+    textDirection: TextDirection.ltr,
+    textScaler: _scaler,
+    maxLines: 1,
+    ellipsis: '…',
+  )..layout(maxWidth: math.max(room, 1));
 
   void _build(double width) {
     var y = 0.0;
@@ -160,7 +161,11 @@ class ChartFigure extends Figure {
     if (spec.xLabel.isNotEmpty) xLabel = _text(spec.xLabel, _small, width);
     _plot = Rect.fromLTRB(left, top + row / 2, width - (_numeric ? 16 : 4), top + row / 2 + height);
     for (var k = 0; k < marks.length; k++) {
-      _labels.add((text: marks[k], at: Offset(_plot.left - 8 - marks[k].width, _y(_ticks[k]) - row / 2), turned: false));
+      _labels.add((
+        text: marks[k],
+        at: Offset(_plot.left - 8 - marks[k].width, _y(_ticks[k]) - row / 2),
+        turned: false,
+      ));
     }
     if (yLabel != null) {
       _labels.add((text: yLabel, at: Offset(0, _plot.center.dy + yLabel.width / 2), turned: true));
@@ -186,7 +191,11 @@ class ChartFigure extends Figure {
           names[i].dispose();
           continue;
         }
-        _labels.add((text: names[i], at: Offset(_plot.left + band * (i + 0.5) - names[i].width / 2, under), turned: false));
+        _labels.add((
+          text: names[i],
+          at: Offset(_plot.left + band * (i + 0.5) - names[i].width / 2, under),
+          turned: false,
+        ));
       }
     }
     var bottom = under + row;
@@ -251,7 +260,11 @@ class ChartFigure extends Figure {
         ..strokeWidth = 1;
       for (final v in _ticks) {
         final y = _y(v).roundToDouble() + 0.5;
-        canvas.drawLine(Offset(_plot.left, y), Offset(_plot.right, y), v == 0 || v == _ticks.first && _lo > 0 ? zero : grid);
+        canvas.drawLine(
+          Offset(_plot.left, y),
+          Offset(_plot.right, y),
+          v == 0 || v == _ticks.first && _lo > 0 ? zero : grid,
+        );
       }
       switch (spec.type) {
         case ChartType.bar:
@@ -302,7 +315,10 @@ class ChartFigure extends Figure {
         } else {
           final left = middle - wide * count / 2 + wide * k;
           final gap = wide > 6 ? 1.0 : 0.0;
-          canvas.drawRect(Rect.fromLTRB(left + gap, math.min(_y(v), base), left + wide - gap, math.max(_y(v), base)), paint);
+          canvas.drawRect(
+            Rect.fromLTRB(left + gap, math.min(_y(v), base), left + wide - gap, math.max(_y(v), base)),
+            paint,
+          );
         }
       }
     }

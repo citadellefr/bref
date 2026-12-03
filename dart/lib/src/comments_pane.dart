@@ -99,12 +99,19 @@ class _CommentsPaneState extends State<CommentsPane> {
       final saved = _opened == null ? '' : _replyDrafts[_opened] ?? '';
       _reply.value = saved.isEmpty
           ? TextEditingValue.empty
-          : TextEditingValue(text: saved, selection: TextSelection.collapsed(offset: saved.length));
+          : TextEditingValue(
+              text: saved,
+              selection: TextSelection.collapsed(offset: saved.length),
+            );
       final key = _keys[_opened];
       WidgetsBinding.instance.addPostFrameCallback((_) {
         final context = key?.currentContext;
         if (context != null && context.mounted) {
-          Scrollable.ensureVisible(context, duration: const Duration(milliseconds: 200), alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+          Scrollable.ensureVisible(
+            context,
+            duration: const Duration(milliseconds: 200),
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
         }
       });
     }
@@ -147,37 +154,49 @@ class _CommentsPaneState extends State<CommentsPane> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-              child: Row(children: [
-                Icon(Icons.forum_outlined, size: 18, color: theme.colorScheme.primary),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(_s.comments, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.titleSmall),
-                ),
-                if (threads.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Text('${threads.length}', maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelMedium),
+              child: Row(
+                children: [
+                  Icon(Icons.forum_outlined, size: 18, color: theme.colorScheme.primary),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      _s.comments,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleSmall,
+                    ),
                   ),
-                Semantics(
-                  toggled: _comments.authorship,
-                  child: IconButton(
-                    tooltip: _s.authorship,
-                    constraints: _minTarget,
-                    isSelected: _comments.authorship,
-                    iconSize: 18,
-                    onPressed: () => _comments.authorship = !_comments.authorship,
-                    icon: const Icon(Icons.format_color_text),
+                  if (threads.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        '${threads.length}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium,
+                      ),
+                    ),
+                  Semantics(
+                    toggled: _comments.authorship,
+                    child: IconButton(
+                      tooltip: _s.authorship,
+                      constraints: _minTarget,
+                      isSelected: _comments.authorship,
+                      iconSize: 18,
+                      onPressed: () => _comments.authorship = !_comments.authorship,
+                      icon: const Icon(Icons.format_color_text),
+                    ),
                   ),
-                ),
-                if (widget.onClose != null)
-                  IconButton(
-                    tooltip: _s.close,
-                    constraints: _minTarget,
-                    iconSize: 18,
-                    onPressed: widget.onClose,
-                    icon: const Icon(Icons.close),
-                  ),
-              ]),
+                  if (widget.onClose != null)
+                    IconButton(
+                      tooltip: _s.close,
+                      constraints: _minTarget,
+                      iconSize: 18,
+                      onPressed: widget.onClose,
+                      icon: const Icon(Icons.close),
+                    ),
+                ],
+              ),
             ),
             const Divider(height: 1),
             Expanded(
@@ -185,10 +204,7 @@ class _CommentsPaneState extends State<CommentsPane> {
                   ? _empty(theme)
                   : ListView(
                       padding: const EdgeInsets.all(12),
-                      children: [
-                        if (drafting) _draftCard(theme),
-                        for (final t in threads) _threadCard(theme, t),
-                      ],
+                      children: [if (drafting) _draftCard(theme), for (final t in threads) _threadCard(theme, t)],
                     ),
             ),
           ],
@@ -202,13 +218,16 @@ class _CommentsPaneState extends State<CommentsPane> {
       padding: const EdgeInsets.all(24),
       child: Semantics(
         liveRegion: true,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.chat_bubble_outline, size: 36, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(height: 12),
-          Text(_s.noComments, textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
-          const SizedBox(height: 6),
-          if (_editable) Text(_s.noCommentsHint, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
-        ]),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.chat_bubble_outline, size: 36, color: theme.colorScheme.onSurfaceVariant),
+            const SizedBox(height: 12),
+            Text(_s.noComments, textAlign: TextAlign.center, style: theme.textTheme.titleSmall),
+            const SizedBox(height: 6),
+            if (_editable) Text(_s.noCommentsHint, textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
+          ],
+        ),
       ),
     ),
   );
@@ -243,7 +262,10 @@ class _CommentsPaneState extends State<CommentsPane> {
               side: BorderSide(color: active ? scheme.primary : scheme.outlineVariant, width: active ? 1.5 : 1),
             ),
             clipBehavior: Clip.antiAlias,
-            child: InkWell(onTap: onTap, child: Padding(padding: const EdgeInsets.all(12), child: child)),
+            child: InkWell(
+              onTap: onTap,
+              child: Padding(padding: const EdgeInsets.all(12), child: child),
+            ),
           ),
         ),
       ),
@@ -253,24 +275,31 @@ class _CommentsPaneState extends State<CommentsPane> {
   Widget _draftCard(ThemeData theme) => _card(
     theme,
     active: true,
-    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      _header(theme, _comments.session.name, null, authorId: _comments.session.id),
-      const SizedBox(height: 8),
-      _field(_draft, _s.startConversation, focus: _draftFocus, submit: _post, cancel: _comments.cancelDraft),
-      const SizedBox(height: 8),
-      OverflowBar(alignment: MainAxisAlignment.end, spacing: 8, children: [
-        TextButton(style: _minButton, onPressed: _comments.cancelDraft, child: Text(_s.cancel)),
-        ListenableBuilder(
-          listenable: _draft,
-          builder: (context, _) => FilledButton.icon(
-            style: _minButton,
-            onPressed: _draft.text.trim().isEmpty ? null : _post,
-            icon: const Icon(Icons.send, size: 16),
-            label: Text(_s.post),
-          ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(theme, _comments.session.name, null, authorId: _comments.session.id),
+        const SizedBox(height: 8),
+        _field(_draft, _s.startConversation, focus: _draftFocus, submit: _post, cancel: _comments.cancelDraft),
+        const SizedBox(height: 8),
+        OverflowBar(
+          alignment: MainAxisAlignment.end,
+          spacing: 8,
+          children: [
+            TextButton(style: _minButton, onPressed: _comments.cancelDraft, child: Text(_s.cancel)),
+            ListenableBuilder(
+              listenable: _draft,
+              builder: (context, _) => FilledButton.icon(
+                style: _minButton,
+                onPressed: _draft.text.trim().isEmpty ? null : _post,
+                icon: const Icon(Icons.send, size: 16),
+                label: Text(_s.post),
+              ),
+            ),
+          ],
         ),
-      ]),
-    ]),
+      ],
+    ),
   );
 
   Widget _threadCard(ThemeData theme, CommentThread t) {
@@ -286,52 +315,63 @@ class _CommentsPaneState extends State<CommentsPane> {
       expanded: t.done ? !collapsed : null,
       semanticLabel: t.done ? _s.resolvedLabel : null,
       onTap: () => _comments.select(t.id),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (t.messages.isNotEmpty) _message(theme, t.messages.first, t, first: true, collapsed: collapsed),
-        if (!collapsed)
-          for (final r in replies) ...[
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (t.messages.isNotEmpty) _message(theme, t.messages.first, t, first: true, collapsed: collapsed),
+          if (!collapsed)
+            for (final r in replies) ...[
+              const SizedBox(height: 10),
+              _message(theme, r, t, first: false, collapsed: false),
+            ],
+          if (collapsed && replies.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(_s.replies(replies.length), style: theme.textTheme.labelSmall),
+            ),
+          if (t.orphan)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  _s.commentedTextGone,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontStyle: FontStyle.italic,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          if (active && _editable && !t.done) ...[
             const SizedBox(height: 10),
-            _message(theme, r, t, first: false, collapsed: false),
+            Row(
+              children: [
+                Expanded(child: _field(_reply, _s.replyHint, submit: () => _sendReply(t))),
+                ListenableBuilder(
+                  listenable: _reply,
+                  builder: (context, _) => IconButton(
+                    tooltip: _s.post,
+                    constraints: _minTarget,
+                    onPressed: _reply.text.trim().isEmpty ? null : () => _sendReply(t),
+                    icon: const Icon(Icons.send, size: 18),
+                  ),
+                ),
+              ],
+            ),
           ],
-        if (collapsed && replies.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(top: 6), child: Text(_s.replies(replies.length), style: theme.textTheme.labelSmall)),
-        if (t.orphan)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                _s.commentedTextGone,
-                style: theme.textTheme.bodySmall?.copyWith(fontStyle: FontStyle.italic, color: theme.colorScheme.onSurfaceVariant),
+          if (active && _editable && t.done)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: _minButton,
+                onPressed: () => _comments.session.resolve(t.id, done: false),
+                icon: const Icon(Icons.replay, size: 16),
+                label: Text(_s.reopen),
               ),
             ),
-          ),
-        if (active && _editable && !t.done) ...[
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: _field(_reply, _s.replyHint, submit: () => _sendReply(t))),
-            ListenableBuilder(
-              listenable: _reply,
-              builder: (context, _) => IconButton(
-                tooltip: _s.post,
-                constraints: _minTarget,
-                onPressed: _reply.text.trim().isEmpty ? null : () => _sendReply(t),
-                icon: const Icon(Icons.send, size: 18),
-              ),
-            ),
-          ]),
         ],
-        if (active && _editable && t.done)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              style: _minButton,
-              onPressed: () => _comments.session.resolve(t.id, done: false),
-              icon: const Icon(Icons.replay, size: 16),
-              label: Text(_s.reopen),
-            ),
-          ),
-      ]),
+      ),
     );
   }
 
@@ -339,64 +379,94 @@ class _CommentsPaneState extends State<CommentsPane> {
     final session = _comments.session;
     final mine = m.by == session.id;
     final text = _edited == m.id
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _field(_editing, '', autofocus: true, submit: () => _saveEditing(m), cancel: () => setState(() => _edited = null)),
-            OverflowBar(alignment: MainAxisAlignment.end, spacing: 8, children: [
-              TextButton(style: _minButton, onPressed: () => setState(() => _edited = null), child: Text(_s.cancel)),
-              FilledButton(style: _minButton, onPressed: () => _saveEditing(m), child: Text(_s.save)),
-            ]),
-          ])
-        : Text(m.text, maxLines: collapsed ? 1 : null, overflow: collapsed ? TextOverflow.ellipsis : null, style: theme.textTheme.bodyMedium);
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _field(
+                _editing,
+                '',
+                autofocus: true,
+                submit: () => _saveEditing(m),
+                cancel: () => setState(() => _edited = null),
+              ),
+              OverflowBar(
+                alignment: MainAxisAlignment.end,
+                spacing: 8,
+                children: [
+                  TextButton(
+                    style: _minButton,
+                    onPressed: () => setState(() => _edited = null),
+                    child: Text(_s.cancel),
+                  ),
+                  FilledButton(style: _minButton, onPressed: () => _saveEditing(m), child: Text(_s.save)),
+                ],
+              ),
+            ],
+          )
+        : Text(
+            m.text,
+            maxLines: collapsed ? 1 : null,
+            overflow: collapsed ? TextOverflow.ellipsis : null,
+            style: theme.textTheme.bodyMedium,
+          );
     final owner = t.messages.every((x) => x.by == session.id);
     final items = [
       if (_editable && mine) PopupMenuItem(value: 'edit', child: Text(_s.editComment)),
       if (_editable && first) PopupMenuItem(value: 'resolve', child: Text(t.done ? _s.reopen : _s.resolveThread)),
-      if (_editable && mine && (!first || owner)) PopupMenuItem(value: 'delete', child: Text(first ? _s.deleteThread : _s.deleteComment)),
+      if (_editable && mine && (!first || owner))
+        PopupMenuItem(value: 'delete', child: Text(first ? _s.deleteThread : _s.deleteComment)),
     ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Row(children: [
-        Expanded(child: _header(theme, m.name, m.at, authorId: m.by, small: !first)),
-        if (items.isNotEmpty)
-          PopupMenuButton<String>(
-            tooltip: _s.moreActions,
-            style: _minButton,
-            iconSize: 18,
-            icon: const Icon(Icons.more_horiz),
-            itemBuilder: (context) => items,
-            onSelected: (v) => switch (v) {
-              'edit' => setState(() {
-                _edited = m.id;
-                _editing.text = m.text;
-              }),
-              'resolve' => session.resolve(t.id, done: !t.done),
-              _ => first ? session.deleteThread(t.id) : session.deleteMessage(m.id),
-            },
-          ),
-      ]),
-      if (first && t.done)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Wrap(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  _s.resolved,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSecondaryContainer),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _header(theme, m.name, m.at, authorId: m.by, small: !first),
+            ),
+            if (items.isNotEmpty)
+              PopupMenuButton<String>(
+                tooltip: _s.moreActions,
+                style: _minButton,
+                iconSize: 18,
+                icon: const Icon(Icons.more_horiz),
+                itemBuilder: (context) => items,
+                onSelected: (v) => switch (v) {
+                  'edit' => setState(() {
+                    _edited = m.id;
+                    _editing.text = m.text;
+                  }),
+                  'resolve' => session.resolve(t.id, done: !t.done),
+                  _ => first ? session.deleteThread(t.id) : session.deleteMessage(m.id),
+                },
               ),
-            ],
-          ),
+          ],
         ),
-      const SizedBox(height: 4),
-      text,
-    ]);
+        if (first && t.done)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Wrap(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.secondaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _s.resolved,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSecondaryContainer),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 4),
+        text,
+      ],
+    );
   }
 
   Widget _header(ThemeData theme, String name, DateTime? date, {String authorId = '', bool small = false}) {
@@ -405,48 +475,72 @@ class _CommentsPaneState extends State<CommentsPane> {
     final onColor = BrefTheme.onPeer(color);
     final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
     final initials = name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase();
-    return Row(children: [
-      ExcludeSemantics(
-        child: CircleAvatar(
-          radius: (small ? 11 : 14) * scale,
-          backgroundColor: color,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(initials, style: TextStyle(fontSize: small ? 9 : 11, color: onColor, fontWeight: FontWeight.w600)),
+    return Row(
+      children: [
+        ExcludeSemantics(
+          child: CircleAvatar(
+            radius: (small ? 11 : 14) * scale,
+            backgroundColor: color,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                initials,
+                style: TextStyle(fontSize: small ? 9 : 11, color: onColor, fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
         ),
-      ),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name.isEmpty ? _s.unknownAuthor : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: theme.textTheme.labelLarge),
-          if (date != null)
-            Text(
-              _s.date(date),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-        ]),
-      ),
-    ]);
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                name.isEmpty ? _s.unknownAuthor : name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge,
+              ),
+              if (date != null)
+                Text(
+                  _s.date(date),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 
-  Widget _field(TextEditingController c, String hint, {FocusNode? focus, bool autofocus = false, required VoidCallback submit, VoidCallback? cancel}) =>
-      CallbackShortcuts(
-        bindings: {
-          const SingleActivator(LogicalKeyboardKey.enter, control: true): submit,
-          const SingleActivator(LogicalKeyboardKey.enter, meta: true): submit,
-          const SingleActivator(LogicalKeyboardKey.escape): ?cancel,
-        },
-        child: TextField(
-          controller: c,
-          focusNode: focus,
-          autofocus: autofocus,
-          minLines: 1,
-          maxLines: 6,
-          keyboardType: TextInputType.multiline,
-          decoration: InputDecoration(hintText: hint, isDense: true, border: const OutlineInputBorder(), contentPadding: const EdgeInsets.all(8)),
-        ),
-      );
+  Widget _field(
+    TextEditingController c,
+    String hint, {
+    FocusNode? focus,
+    bool autofocus = false,
+    required VoidCallback submit,
+    VoidCallback? cancel,
+  }) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.enter, control: true): submit,
+      const SingleActivator(LogicalKeyboardKey.enter, meta: true): submit,
+      const SingleActivator(LogicalKeyboardKey.escape): ?cancel,
+    },
+    child: TextField(
+      controller: c,
+      focusNode: focus,
+      autofocus: autofocus,
+      minLines: 1,
+      maxLines: 6,
+      keyboardType: TextInputType.multiline,
+      decoration: InputDecoration(
+        hintText: hint,
+        isDense: true,
+        border: const OutlineInputBorder(),
+        contentPadding: const EdgeInsets.all(8),
+      ),
+    ),
+  );
 }

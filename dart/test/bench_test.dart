@@ -13,14 +13,22 @@ import 'package:trame/trame.dart';
 /// What opening a note of 1 MB costs, and a keystroke or scroll frame in it:
 /// a measure, not a test, run when $BREF_BENCH is set.
 void main() {
-  testWidgets('opens a note of 1 MB, then types and scrolls in it', skip: Platform.environment['BREF_BENCH'] == null, (tester) async {
+  testWidgets('opens a note of 1 MB, then types and scrolls in it', skip: Platform.environment['BREF_BENCH'] == null, (
+    tester,
+  ) async {
     const line = 'Un paragraphe de notes avec du **gras**, un [lien](https://x.fr) et du `code`.';
     final text = List.generate((1 << 20) ~/ (line.length + 1), (i) => i % 20 == 0 ? '## Titre $i' : line).join('\n');
     late BrefTheme theme;
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
-      theme = BrefTheme.of(context);
-      return const SizedBox();
-    })));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            theme = BrefTheme.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
 
     var watch = Stopwatch()..start();
     final note = NoteText('$text\n');
@@ -66,19 +74,29 @@ void main() {
     }
 
     // ignore: avoid_print
-    print('${note.lineCount} lines: opened in ${open ~/ 1000} ms; a keystroke costs the session '
-        '${inSession ~/ keys} µs and the editor ${inEditor ~/ keys} µs; '
-        'forget() costs ${inForget ~/ frames} µs/frame');
+    print(
+      '${note.lineCount} lines: opened in ${open ~/ 1000} ms; a keystroke costs the session '
+      '${inSession ~/ keys} µs and the editor ${inEditor ~/ keys} µs; '
+      'forget() costs ${inForget ~/ frames} µs/frame',
+    );
     layout.dispose();
     session.dispose();
   });
 
-  testWidgets('types outside a table without rebuilding its grid', skip: Platform.environment['BREF_BENCH'] == null, (tester) async {
+  testWidgets('types outside a table without rebuilding its grid', skip: Platform.environment['BREF_BENCH'] == null, (
+    tester,
+  ) async {
     late BrefTheme theme;
-    await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
-      theme = BrefTheme.of(context);
-      return const SizedBox();
-    })));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            theme = BrefTheme.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
 
     final rows = [
       'Paragraphe avant le tableau.',

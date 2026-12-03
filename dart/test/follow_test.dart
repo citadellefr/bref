@@ -22,7 +22,13 @@ void main() {
     theirs = DocSession(hub.connect)..start();
     addTearDown(mine.dispose);
     addTearDown(theirs.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BrefEditor(session: mine, follow: follow))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BrefEditor(session: mine, follow: follow),
+        ),
+      ),
+    );
     await settle(tester);
   }
 

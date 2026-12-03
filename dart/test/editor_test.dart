@@ -114,7 +114,13 @@ void main() {
     theirs = DocSession(hub.connect)..start();
     addTearDown(mine.dispose);
     addTearDown(theirs.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BrefEditor(key: key, session: mine, host: host, autofocus: true))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: BrefEditor(key: key, session: mine, host: host, autofocus: true),
+        ),
+      ),
+    );
     await settle(tester);
     await tester.pump();
   }
@@ -218,7 +224,10 @@ void main() {
   });
 
   testWidgets('a long note: the caret is kept in view, lines inserted above leave the view still', (tester) async {
-    await pumpEditor(tester, [for (var i = 0; i < 3000; i++) 'Ligne $i, assez longue pour être lue sans peine.'].join('\n'));
+    await pumpEditor(
+      tester,
+      [for (var i = 0; i < 3000; i++) 'Ligne $i, assez longue pour être lue sans peine.'].join('\n'),
+    );
     final viewHeight = note(tester).size.height;
     await key(tester, LogicalKeyboardKey.end, control: true);
     final position = tester.state<ScrollableState>(find.byType(Scrollable)).position;
@@ -312,7 +321,9 @@ void main() {
     await finish(tester);
   });
 
-  testWidgets('a table reads as a grid: columns line up, the delimiter row takes no room until the caret is on it', (tester) async {
+  testWidgets('a table reads as a grid: columns line up, the delimiter row takes no room until the caret is on it', (
+    tester,
+  ) async {
     await pumpEditor(tester, '| a | bb |\n|---|:-:|\n| ccc | d |\n\nfin');
     await key(tester, LogicalKeyboardKey.end, control: true);
     final render = note(tester);
@@ -624,7 +635,8 @@ void main() {
     expect(find.text('Bar chart'), findsNothing);
     await key(tester, LogicalKeyboardKey.enter);
     await settle(tester);
-    const chart = '```chart\ntype: pie\ntitle: Title\n| Category | Series 1 |\n| --- | --- |\n| A | 3 |\n| B | 4 |\n| C | 6 |\n```';
+    const chart =
+        '```chart\ntype: pie\ntitle: Title\n| Category | Series 1 |\n| --- | --- |\n| A | 3 |\n| B | 4 |\n| C | 6 |\n```';
     expect(hub.text, 'Sales \n\n$chart\n\nNext');
     expect((marks(tester).start, marks(tester).end), (34, 39));
 
@@ -688,8 +700,14 @@ void main() {
     await tester.pump();
     final render = note(tester);
     final layout = tester.widget<NoteViewport>(find.byType(NoteViewport)).layout;
-    expect(render.caretRect(layout.text.lineStart(2)).top - render.caretRect(layout.text.lineStart(1)).top, greaterThan(100));
-    expect((layout.view(1) as TextView).painter.plainText, endsWith(' ${String.fromCharCode(Icons.person.codePoint)}\u2009Alice Martin @B'));
+    expect(
+      render.caretRect(layout.text.lineStart(2)).top - render.caretRect(layout.text.lineStart(1)).top,
+      greaterThan(100),
+    );
+    expect(
+      (layout.view(1) as TextView).painter.plainText,
+      endsWith(' ${String.fromCharCode(Icons.person.codePoint)}\u2009Alice Martin @B'),
+    );
     await finish(tester);
   });
 
@@ -739,13 +757,19 @@ void main() {
     hub = FakeHub('**gras** fin\n**gras** fin');
     mine = DocSession(hub.connect)..start();
     addTearDown(mine.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BrefEditor(session: mine, autofocus: true, preview: false))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: BrefEditor(session: mine, autofocus: true, preview: false)),
+      ),
+    );
     await settle(tester);
     expect(note(tester).caretRect(12).left, note(tester).caretRect(25).left);
     await finish(tester);
   });
 
-  testWidgets('external session.undo, session.redo and restoreText reposition caret and publish selection', (tester) async {
+  testWidgets('external session.undo, session.redo and restoreText reposition caret and publish selection', (
+    tester,
+  ) async {
     await pumpEditor(tester, 'hello world');
     final keyboard = Keyboard(tester);
     await key(tester, LogicalKeyboardKey.end);
@@ -836,7 +860,9 @@ void main() {
     expect(hub.text, ' alpha gamma');
   });
 
-  testWidgets('Ctrl+A on a long note bounds the IME window and preserves typing, Backspace, Delete, Copy and Cut', (tester) async {
+  testWidgets('Ctrl+A on a long note bounds the IME window and preserves typing, Backspace, Delete, Copy and Cut', (
+    tester,
+  ) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
       if (call.method == 'Clipboard.setData') copied = (call.arguments as Map<Object?, Object?>)['text'] as String?;
@@ -916,10 +942,7 @@ void main() {
     await key(tester, LogicalKeyboardKey.end);
     expect(keyboard.value.text, '- un');
 
-    await keyboard.sendDeltas([
-      keyboard._deltaJson('- un', 4, 4, '\n'),
-      keyboard._deltaJson('- un\n', 5, 5, 'deux'),
-    ]);
+    await keyboard.sendDeltas([keyboard._deltaJson('- un', 4, 4, '\n'), keyboard._deltaJson('- un\n', 5, 5, 'deux')]);
     await settle(tester);
     expect(hub.text, '- un\n- deux');
     expect((marks(tester).base, marks(tester).extent), (11, 11));
@@ -960,7 +983,9 @@ void main() {
     await settle(tester);
     expect(hub.text, 'help!');
 
-    await keyboard.sendValue(const TextEditingValue(text: 'help!', selection: TextSelection(baseOffset: 1, extentOffset: 3)));
+    await keyboard.sendValue(
+      const TextEditingValue(text: 'help!', selection: TextSelection(baseOffset: 1, extentOffset: 3)),
+    );
     await tester.pump();
     expect((marks(tester).base, marks(tester).extent), (1, 3));
 
@@ -1189,8 +1214,14 @@ void main() {
       recorder.endRecording().dispose();
       final argb = peerColor.toARGB32();
       return (
-        tags: [for (final (r, c) in spy.rrects) if (c.toARGB32() == argb) r],
-        carets: [for (final (r, c) in spy.rects) if (c.toARGB32() == argb) r],
+        tags: [
+          for (final (r, c) in spy.rrects)
+            if (c.toARGB32() == argb) r,
+        ],
+        carets: [
+          for (final (r, c) in spy.rects)
+            if (c.toARGB32() == argb) r,
+        ],
       );
     }
 
