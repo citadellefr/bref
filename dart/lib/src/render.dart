@@ -58,6 +58,9 @@ class NoteViewport extends LeafRenderObjectWidget {
   }
 }
 
+typedef _IndexedPassage = ({int order, int from, int to, Color color});
+typedef _PeerRange = ({int from, int to, Color color});
+
 class RenderNote extends RenderBox {
   RenderNote({
     required this._offset,
@@ -80,6 +83,25 @@ class RenderNote extends RenderBox {
   double? _anchorTop;
   var _first = 0, _last = -1;
   final _labels = <String, TextPainter>{};
+
+  final _fillPaint = Paint();
+  final _underlinePaint = Paint()..strokeWidth = 1;
+  final _boxStrokePaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1.5;
+  final _checkPaint = Paint()
+    ..color = const Color(0xFFFFFFFF)
+    ..style = PaintingStyle.stroke
+    ..strokeCap = StrokeCap.round
+    ..strokeJoin = StrokeJoin.round;
+
+  List<Passage>? _indexedPassages;
+  var _indexedPassagesLength = 0;
+  var _sortedPassages = <_IndexedPassage>[];
+  var _treeMaxTo = const <int>[];
+  final _visiblePassages = <_IndexedPassage>[];
+  final _activePassages = <_IndexedPassage>[];
+  final _visiblePeers = <_PeerRange>[];
 
   set offset(ViewportOffset value) {
     if (value == _offset) return;
@@ -139,6 +161,12 @@ class RenderNote extends RenderBox {
     for (final label in _labels.values) {
       label.dispose();
     }
+    _indexedPassages = null;
+    _sortedPassages = const [];
+    _treeMaxTo = const [];
+    _visiblePassages.clear();
+    _activePassages.clear();
+    _visiblePeers.clear();
     super.dispose();
   }
 
@@ -209,6 +237,66 @@ class RenderNote extends RenderBox {
   /// The caret before [offset], in the coordinates of the scrolled content.
   Rect contentCaretRect(int offset) => _layout.caretRect(offset).shift(Offset(_padding.left, _padding.top));
 
+  void _indexPassages(List<Passage> passages) {
+    if (identical(_indexedPassages, passages) && _indexedPassagesLength == passages.length) return;
+    _indexedPassages = passages;
+    _indexedPassagesLength = passages.length;
+    if (passages.isEmpty) {
+      _sortedPassages = const [];
+      _treeMaxTo = const [];
+      return;
+    }
+    final entries = <_IndexedPassage>[];
+    var sorted = true;
+    var prevFrom = -1;
+    for (var i = 0; i < passages.length; i++) {
+      final p = passages[i];
+      if (p.from >= p.to) continue;
+      if (p.from < prevFrom) sorted = false;
+      prevFrom = p.from;
+      entries.add((order: i, from: p.from, to: p.to, color: p.color));
+    }
+    if (entries.isEmpty) {
+      _sortedPassages = const [];
+      _treeMaxTo = const [];
+      return;
+    }
+    if (!sorted) {
+      entries.sort((a, b) {
+        final c = a.from.compareTo(b.from);
+        return c != 0 ? c : a.order.compareTo(b.order);
+      });
+    }
+    _sortedPassages = entries;
+    final n = entries.length;
+    if (_treeMaxTo.length < n * 4 || _treeMaxTo.length > n * 8) {
+      _treeMaxTo = List<int>.filled(n * 4, 0);
+    }
+    _buildMaxTo(1, 0, n - 1);
+  }
+
+  void _buildMaxTo(int node, int l, int r) {
+    if (l == r) {
+      _treeMaxTo[node] = _sortedPassages[l].to;
+      return;
+    }
+    final mid = (l + r) >> 1;
+    _buildMaxTo(node * 2, l, mid);
+    _buildMaxTo(node * 2 + 1, mid + 1, r);
+    _treeMaxTo[node] = math.max(_treeMaxTo[node * 2], _treeMaxTo[node * 2 + 1]);
+  }
+
+  void _queryPassages(int node, int l, int r, int visStart, int visEnd) {
+    if (_treeMaxTo[node] < visStart || _sortedPassages[l].from > visEnd) return;
+    if (l == r) {
+      _visiblePassages.add(_sortedPassages[l]);
+      return;
+    }
+    final mid = (l + r) >> 1;
+    _queryPassages(node * 2, l, mid, visStart, visEnd);
+    _queryPassages(node * 2 + 1, mid + 1, r, visStart, visEnd);
+  }
+
   @override
   void paint(PaintingContext context, Offset offset) {
     final canvas = context.canvas;
@@ -221,45 +309,102 @@ class RenderNote extends RenderBox {
       ..clipRect(offset & size)
       ..translate(offset.dx + _padding.left, offset.dy - top);
     final width = _layout.width;
-    final block = Paint()..color = theme.codeBackground;
-    final selection = Paint()..color = theme.selection;
     final s = _marks;
-    for (var i = _first; i <= _last; i++) {
-      final y = _layout.top(i);
-      final h = _layout.lineHeight(i);
-      if (y > bottom) break;
-      if (y + h < top) continue;
-      final view = _layout.view(i);
-      final start = text.lineStart(i), end = text.lineEnd(i);
-      final callout = _layout.syntax.line(i).callout;
-      if (callout != null) {
-        canvas.drawRect(Rect.fromLTWH(-8, y, width + 16, h), Paint()..color = theme.callouts[callout.index].withValues(alpha: 0.12));
-      } else if (_layout.syntax.inBlock(i) && view is! FigureView) {
-        canvas.drawRect(Rect.fromLTWH(-8, y, width + 16, h), block);
+    var visFirst = _first;
+    while (visFirst <= _last && _layout.top(visFirst) + _layout.lineHeight(visFirst) < top) {
+      visFirst++;
+    }
+    var visLast = visFirst - 1;
+    while (visLast + 1 <= _last && _layout.top(visLast + 1) <= bottom) {
+      visLast++;
+    }
+    if (visFirst <= visLast) {
+      final visStart = text.lineStart(visFirst);
+      final visEnd = text.lineEnd(visLast);
+      _indexPassages(s.passages);
+      _visiblePassages.clear();
+      if (_sortedPassages.isNotEmpty) {
+        _queryPassages(1, 0, _sortedPassages.length - 1, visStart, visEnd);
       }
-      for (final p in s.passages) {
-        _range(canvas, i, y, start, end, p.from, p.to, Paint()..color = p.color);
-      }
+      _activePassages.clear();
+      _visiblePeers.clear();
       for (final peer in s.peers) {
+        if (peer.base == peer.extent) continue;
         final from = math.min(peer.base, peer.extent), to = math.max(peer.base, peer.extent);
-        _range(canvas, i, y, start, end, from, to, Paint()..color = theme.peer(peer.sid).withValues(alpha: 0.2));
+        if (to < visStart || from > visEnd) continue;
+        _visiblePeers.add((from: from, to: to, color: theme.peer(peer.sid).withValues(alpha: 0.2)));
       }
-      _range(canvas, i, y, start, end, s.start, s.end, selection);
-      view.paint(canvas, Offset(0, y));
-      for (final o in view.ornaments) {
-        _ornament(canvas, o, o.rect.shift(Offset(0, y)), y, h, theme, callout);
-      }
-      if (s.composing.isValid && !s.composing.isCollapsed) {
-        _underline(canvas, i, y, start, end, s.composing, theme.text.color ?? const Color(0xFF000000));
+      var pCursor = 0;
+      final hasSelection = s.base != s.extent;
+      final hasComposing = s.composing.isValid && !s.composing.isCollapsed;
+      final composingColor = theme.text.color ?? const Color(0xFF000000);
+      for (var i = visFirst; i <= visLast; i++) {
+        final y = _layout.top(i);
+        final h = _layout.lineHeight(i);
+        final view = _layout.view(i);
+        final start = text.lineStart(i), end = text.lineEnd(i);
+        final callout = _layout.syntax.line(i).callout;
+        if (callout != null) {
+          _fillPaint.color = theme.callouts[callout.index].withValues(alpha: 0.12);
+          canvas.drawRect(Rect.fromLTWH(-8, y, width + 16, h), _fillPaint);
+        } else if (_layout.syntax.inBlock(i) && view is! FigureView) {
+          _fillPaint.color = theme.codeBackground;
+          canvas.drawRect(Rect.fromLTWH(-8, y, width + 16, h), _fillPaint);
+        }
+        if (_activePassages.isNotEmpty) {
+          var w = 0;
+          for (var r = 0; r < _activePassages.length; r++) {
+            final p = _activePassages[r];
+            if (p.to >= start) _activePassages[w++] = p;
+          }
+          _activePassages.length = w;
+        }
+        var lastOrder = _activePassages.isEmpty ? -1 : _activePassages.last.order;
+        var needSort = false;
+        while (pCursor < _visiblePassages.length && _visiblePassages[pCursor].from <= end) {
+          final p = _visiblePassages[pCursor++];
+          if (p.to >= start) {
+            if (p.order < lastOrder) needSort = true;
+            lastOrder = p.order;
+            _activePassages.add(p);
+          }
+        }
+        if (needSort) _activePassages.sort((a, b) => a.order.compareTo(b.order));
+        for (final p in _activePassages) {
+          _fillPaint.color = p.color;
+          _range(canvas, i, y, start, end, p.from, p.to, _fillPaint);
+        }
+        for (final peer in _visiblePeers) {
+          _fillPaint.color = peer.color;
+          _range(canvas, i, y, start, end, peer.from, peer.to, _fillPaint);
+        }
+        if (hasSelection) {
+          _fillPaint.color = theme.selection;
+          _range(canvas, i, y, start, end, s.start, s.end, _fillPaint);
+        }
+        view.paint(canvas, Offset(0, y));
+        for (final o in view.ornaments) {
+          _ornament(canvas, o, o.rect.shift(Offset(0, y)), y, h, theme, callout);
+        }
+        if (hasComposing) {
+          _underline(canvas, i, y, start, end, s.composing, composingColor);
+        }
       }
     }
-    for (final peer in s.peers) {
-      if (peer.extent < text.lineStart(_first) || peer.extent > text.lineEnd(_last)) continue;
-      _peerCaret(canvas, _layout.caretRect(peer.extent), theme.peer(peer.sid), peer.name);
+    if (_first <= _last && s.peers.isNotEmpty) {
+      final firstStart = text.lineStart(_first);
+      final lastEnd = text.lineEnd(_last);
+      for (final peer in s.peers) {
+        if (peer.extent < firstStart || peer.extent > lastEnd) continue;
+        _peerCaret(canvas, _layout.caretRect(peer.extent), theme.peer(peer.sid), peer.name);
+      }
     }
     if (s.caret && s.base == s.extent) {
       final caret = _layout.caretRect(s.extent);
-      if (!caret.isEmpty) canvas.drawRect(caret, Paint()..color = theme.caret);
+      if (!caret.isEmpty) {
+        _fillPaint.color = theme.caret;
+        canvas.drawRect(caret, _fillPaint);
+      }
     }
     canvas.restore();
   }
@@ -279,12 +424,10 @@ class RenderNote extends RenderBox {
 
   void _underline(Canvas canvas, int i, double y, int start, int end, TextRange range, Color color) {
     if (range.end < start || range.start > end) return;
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1;
+    _underlinePaint.color = color;
     for (final box in _layout.boxes(i, math.max(range.start, start) - start, math.min(range.end, end) - start)) {
       final r = box.shift(Offset(0, y));
-      canvas.drawLine(r.bottomLeft.translate(0, -1), r.bottomRight.translate(0, -1), paint);
+      canvas.drawLine(r.bottomLeft.translate(0, -1), r.bottomRight.translate(0, -1), _underlinePaint);
     }
   }
 
@@ -300,36 +443,27 @@ class RenderNote extends RenderBox {
         final info = _layout.cache?.picture(o.text);
         if (info != null) paintImage(canvas: canvas, rect: rect, image: info.image, fit: BoxFit.fill, filterQuality: FilterQuality.medium);
       case SwapKind.bar:
-        canvas.drawRect(Rect.fromLTWH(rect.left + 1, y, 3, h), Paint()..color = callout == null ? theme.markup : theme.callouts[callout.index]);
+        _fillPaint.color = callout == null ? theme.markup : theme.callouts[callout.index];
+        canvas.drawRect(Rect.fromLTWH(rect.left + 1, y, 3, h), _fillPaint);
       case SwapKind.rule:
-        canvas.drawRect(Rect.fromLTWH(rect.left, rect.center.dy - 0.5, rect.width, 1), Paint()..color = theme.markup);
+        _fillPaint.color = theme.markup;
+        canvas.drawRect(Rect.fromLTWH(rect.left, rect.center.dy - 0.5, rect.width, 1), _fillPaint);
       case SwapKind.box || SwapKind.doneBox:
         final side = math.min(rect.width, rect.height) * 0.8;
         final box = RRect.fromRectAndRadius(Rect.fromCenter(center: rect.center, width: side, height: side), Radius.circular(side / 5));
         if (kind == SwapKind.box) {
-          canvas.drawRRect(
-            box,
-            Paint()
-              ..color = theme.markup
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.5,
-          );
+          _boxStrokePaint.color = theme.markup;
+          canvas.drawRRect(box, _boxStrokePaint);
           break;
         }
-        canvas.drawRRect(box, Paint()..color = theme.accent);
+        _fillPaint.color = theme.accent;
+        canvas.drawRRect(box, _fillPaint);
         final check = Path()
           ..moveTo(box.left + side * 0.22, box.top + side * 0.52)
           ..lineTo(box.left + side * 0.42, box.top + side * 0.72)
           ..lineTo(box.left + side * 0.78, box.top + side * 0.3);
-        canvas.drawPath(
-          check,
-          Paint()
-            ..color = const Color(0xFFFFFFFF)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = side / 8
-            ..strokeCap = StrokeCap.round
-            ..strokeJoin = StrokeJoin.round,
-        );
+        _checkPaint.strokeWidth = side / 8;
+        canvas.drawPath(check, _checkPaint);
       default:
     }
   }
@@ -337,7 +471,8 @@ class RenderNote extends RenderBox {
   /// Someone's caret, with their name on a tag above it.
   void _peerCaret(Canvas canvas, Rect caret, Color color, String name) {
     if (caret.isEmpty) return;
-    canvas.drawRect(caret, Paint()..color = color);
+    _fillPaint.color = color;
+    canvas.drawRect(caret, _fillPaint);
     if (name.isEmpty) return;
     final label = _labels[name] ??= TextPainter(
       text: TextSpan(
@@ -351,7 +486,7 @@ class RenderNote extends RenderBox {
     final tag = Rect.fromLTWH(caret.left, caret.top - label.height - 4, label.width + 8, label.height + 4);
     canvas.drawRRect(
       RRect.fromRectAndCorners(tag, topLeft: const Radius.circular(3), topRight: const Radius.circular(3), bottomRight: const Radius.circular(3)),
-      Paint()..color = color,
+      _fillPaint,
     );
     label.paint(canvas, tag.topLeft + const Offset(4, 2));
   }
