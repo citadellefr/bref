@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.14.0 — 2026-12-03
+
+- Go: built on trame v0.6.0: `OnSave` and `OnLinks` run once the save has
+  succeeded (`SavedFile`), and the authors passed to `OnSave` are those at the
+  moment of encoding.
+- Dart: offline drafts are flushed or cleared by `DocSession.dispose`; diagrams
+  survive a change of width.
+- CI: Go and Dart coverage thresholds at 95 %, the Dart benchmark, the Web
+  build and a `dart format` check; Dart code is formatted at 120 columns.
+- Docs: README, `dart/README.md` and `docs/carte.md` rewritten for 1.0;
+  compatibility with the v0.10.1 Go API is checked at compile time.
+
 ## 0.13.0 — 2026-12-03
 
 - Dart: `mermaid` and `diagram` code blocks are drawn as diagrams in pure Dart,
