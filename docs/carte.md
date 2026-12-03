@@ -27,11 +27,9 @@ Go, toujours avec `GOWORK=off` (le go.work de Citadelle ne liste pas bref) :
 - `GOWORK=off go vet . ./md` ; `GOWORK=off go test -race . ./md` (test_guard d'a4 refuse un motif en `/...`)
 - un test : `GOWORK=off go test -run TestCommonMark ./md`
 - vecteurs Go → Dart : `GOWORK=off go test ./md -update` réécrit `testdata/md/vectors.json`
-Dart : `flutter test`, pas `dart test`, via le shell.nix d'app (chemin absolu : un `../../app` relatif casse dans un worktree a4) :
-- `cd dart && TMPDIR=/data/tmp nix-shell /home/me/Code/Citadelle/app/shell.nix --run 'flutter analyze && flutter test test/md_test.dart'` (~1 min, nix-shell compris)
-- voie rapide (4 à 5 s par fichier) : une fois `TMPDIR=/data/tmp nix-shell /home/me/Code/Citadelle/app/shell.nix --run 'export -p' > /data/tmp/app-env.sh`,
-  puis `cd dart && bash -c '. /data/tmp/app-env.sh; export TMPDIR=/data/tmp; flutter test test/<fichier>.dart -r failures-only'`
-  (fichier avant `-r` : test_guard refuse `flutter test -`)
+Dart : `flutter test`, pas `dart test`, via le shell.nix d'app (`../../app/shell.nix` depuis `dart/`, dans un checkout de Citadelle) :
+- `cd dart && TMPDIR=/data/tmp nix-shell ../../app/shell.nix --run 'flutter analyze && flutter test test/md_test.dart'` (~1 min, nix-shell compris)
+- voie rapide (environnement sourcé, sans nix-shell à chaque commande) : `app/docs/carte.md` de Citadelle
 - banc : `BREF_BENCH=1 flutter test test/bench_test.dart`
 Contre un trame local : `dart/pubspec_overrides.yaml` non suivi (`dependency_overrides`).
 
@@ -41,4 +39,4 @@ Rien n'est poussé sans l'humain. 1. Si trame change, passer son tag dans `go.mo
 4. Commit puis `git tag vX.Y.Z`. 5. Server (`go.mod`) et app (`pubspec.yaml`) changent ensuite leur version.
 
 ## Renvois
-`README.md` (principes, API publique : serveur, client, blocs, maths, graphiques, Markdown, tests), `CHANGELOG.md`.
+`README.md` (principes, API publique : serveur, client, blocs, maths, graphiques, diagrammes, Markdown, tests), `CHANGELOG.md`.
