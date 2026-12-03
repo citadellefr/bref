@@ -11,7 +11,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m13** (à_revérifier) BrefEditor distingue ses propres édits (_local autour de _edit/_replaceAll), les édits distants (flux synchrone _session.authored -> _remoteEdit) et les édits locaux externes (session.undo/redo/restoreText résolus dans _sessionChanged via _pending) ; _pending n'est posé que si le texte de noteBody a effectivement changé (splice != null), évitant tout _select intempestif sur les édits d'attributs seuls ou de fils de commentaires. — _ag6, t6_
 
 ### dart/lib/src/layout.dart
-- **m31** bref/dart layout.dart : les figures en cache par source (charts, diagrammes) passent par NoteLayout._cached(map, source, make) (LRU borné _maxFigures=100, dispose + _dropFigure des vues), vidées par _clearFigures ; une nouvelle sorte de figure ajoute sa map, son wrapper Figure (dispose no-op, la cache possède la figure) et un cas dans _usesFigure. — _ag1, t14_
+- **m31** (à_revérifier) bref/dart layout.dart : les figures en cache par source (charts, diagrammes) passent par NoteLayout._cached(map, source, make) (LRU borné _maxFigures=100, dispose + _dropFigure des vues), vidées par _clearFigures ; une nouvelle sorte de figure ajoute sa map, son wrapper Figure (dispose no-op, la cache possède la figure) et un cas dans _usesFigure. — _ag1, t14_
 
 ### dart/lib/src/syntax.dart
 - **m28** (à_revérifier) bref/dart : dans LineSyntax, les swaps (start/end) sont relatifs au début de la ligne. Pour trouver la case d'une tâche d'une ligne en tenant compte des blocs de code, filtrer `_syntax.line(i).swaps` sur SwapKind.box/doneBox : la position dans le document est text.lineStart(i) + swap.start. — _ag1, t13_
@@ -40,7 +40,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m30** (à_revérifier) (dormante : jamais utile, 0/8) Dans les sessions claude, le hook test-guard refuse `flutter test` lancé sans chemin (ex. `flutter test -r failures-only`) ; pour la suite Dart complète, passer le dossier explicitement : `flutter test test -r failures-only` (depuis dart/, après `. /data/tmp/app-env.sh; export TMPDIR=/data/tmp`). — _orchestra_
 
 ### dart/test/diagram_editor_test.dart
-- **m32** (dormante : jamais utile, 0/8) bref/dart tests : pour vérifier qu'une Figure est disposée sans hook de test, peindre la LineView sur un faux Canvas (implements Canvas + noSuchMethod qui note les appels) : une DiagramFigure disposée ne fait plus aucun draw*. — _ag1, t14_
+- **m32** (à_revérifier) (dormante : jamais utile, 0/8) bref/dart tests : pour vérifier qu'une Figure est disposée sans hook de test, peindre la LineView sur un faux Canvas (implements Canvas + noSuchMethod qui note les appels) : une DiagramFigure disposée ne fait plus aucun draw*. — _ag1, t14_
 
 ### meta.go
 - **m8** Dans trame/ot, appeler ot.KeyBetween(last, "") en boucle pour créer des centaines de nœuds frères fait croître la longueur de clé au-delà de ot.maxName (64 octets) ; utiliser ot.Keys(n) pour répartir uniformément n clés courtes lors du chargement en masse. — _ag1, t1_
