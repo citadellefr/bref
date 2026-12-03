@@ -367,15 +367,17 @@ class _LineReader {
         }
       case MdKind.image:
         flags = Mark.link | Mark.image;
-        if (n.start >= lo && n.end <= hi && n.dest.isNotEmpty)
+        if (n.start >= lo && n.end <= hi && n.dest.isNotEmpty) {
           _swap((start: n.start, end: n.end), SwapKind.picture, _uri(n));
+        }
       case MdKind.inlineHtml:
         flags = Mark.html;
       case MdKind.math:
         flags = Mark.math;
         markFlags = Mark.math | Mark.markup;
-        if (n.start >= lo && n.end <= hi)
+        if (n.start >= lo && n.end <= hi) {
           _swap((start: n.start, end: n.end), n.display ? SwapKind.display : SwapKind.formula, n.literal);
+        }
       case MdKind.entity:
         if (n.start >= lo && n.end <= hi) _swap((start: n.start, end: n.end), SwapKind.text, n.literal);
       default:

@@ -492,8 +492,9 @@ void main() {
       var cff = 0;
       for (var k = 0; k < d.getUint16(4); k++) {
         final entry = 12 + 16 * k;
-        if (String.fromCharCodes([for (var c = 0; c < 4; c++) d.getUint8(entry + c)]) == 'CFF ')
+        if (String.fromCharCodes([for (var c = 0; c < 4; c++) d.getUint8(entry + c)]) == 'CFF ') {
           cff = d.getUint32(entry + 8);
+        }
       }
       final top = indexEnd(d, cff + d.getUint8(cff + 2));
       var at = indexStart(d, top, 0);

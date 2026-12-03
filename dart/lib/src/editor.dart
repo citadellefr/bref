@@ -378,8 +378,9 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       }
       windowStart = delta.transformPosition(windowStart, thisFirst: !_local);
       windowEnd = delta.transformPosition(windowEnd, thisFirst: _local);
-      if (mention != null)
+      if (mention != null) {
         mention = (trigger: mention.trigger, start: delta.transformPosition(mention.start, thisFirst: true));
+      }
       if (asking != null) asking.end = delta.transformPosition(asking.end, thisFirst: false);
       for (final u in _uploads) {
         u.at = delta.transformPosition(u.at, thisFirst: true);

@@ -139,8 +139,9 @@ class NoteSyntax {
   /// Whether the first line opens front matter the edit may close: then it
   /// is read again from the first line.
   bool _maybeFrontMatter(LineSplice s) {
-    if (text.line(0).trimRight() != '---' || (_tops.isNotEmpty && _tops.first.node.kind == MdKind.frontMatter))
+    if (text.line(0).trimRight() != '---' || (_tops.isNotEmpty && _tops.first.node.kind == MdKind.frontMatter)) {
       return false;
+    }
     for (var i = s.index; i < s.index + s.inserted; i++) {
       final t = text.line(i).trimRight();
       if (t == '---' || t == '...') return true;

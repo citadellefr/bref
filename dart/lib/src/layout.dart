@@ -415,13 +415,14 @@ class NoteLayout extends ChangeNotifier {
     final s = syntax.line(i);
     final block = s.figure;
     final below = _preview && !preview && block != null && i == block.last ? _figureView(block, line.length) : null;
-    if (line.isEmpty)
+    if (line.isEmpty) {
       return TextView(
         _painter(TextSpan(text: '', style: _style(0, s.heading))),
         null,
         const [],
         preview: preview,
       );
+    }
     var from = 0;
     final span = TextSpan(
       style: _style(0, s.heading),

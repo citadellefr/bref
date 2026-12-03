@@ -286,8 +286,9 @@ class MathFont {
     final top = _Index(_data, names.end);
     final dict = _dict(top.start(0), top.start(1));
     final strings = dict[17];
-    if (strings == null || dict.containsKey(0x0c1e))
+    if (strings == null || dict.containsKey(0x0c1e)) {
       throw const FormatException('CFF outlines of a kind this does not read');
+    }
     _charStrings = _Index(_data, cff + strings[0].toInt());
     final private = dict[18];
     if (private != null && private.length == 2) {

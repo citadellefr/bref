@@ -1094,8 +1094,9 @@ int codePointAt(String s, int i) {
 
 int _schemeLength(String s, int at) {
   for (final scheme in const ['http://', 'https://', 'ftp://']) {
-    if (s.length - at > scheme.length && s.substring(at, at + scheme.length).toLowerCase() == scheme)
+    if (s.length - at > scheme.length && s.substring(at, at + scheme.length).toLowerCase() == scheme) {
       return scheme.length;
+    }
   }
   return 0;
 }

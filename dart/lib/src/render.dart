@@ -445,7 +445,7 @@ class RenderNote extends RenderBox {
         formula?.paint(canvas, Offset(rect.left, rect.top + formula.height));
       case SwapKind.picture:
         final info = _layout.cache?.picture(o.text);
-        if (info != null)
+        if (info != null) {
           paintImage(
             canvas: canvas,
             rect: rect,
@@ -453,6 +453,7 @@ class RenderNote extends RenderBox {
             fit: BoxFit.fill,
             filterQuality: FilterQuality.medium,
           );
+        }
       case SwapKind.bar:
         _fillPaint.color = callout == null ? theme.markup : theme.callouts[callout.index];
         canvas.drawRect(Rect.fromLTWH(rect.left + 1, y, 3, h), _fillPaint);
