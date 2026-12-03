@@ -21,6 +21,7 @@ import 'note_syntax.dart';
 import 'note_text.dart';
 import 'render.dart';
 import 'strings.dart';
+import 'syntax.dart';
 import 'theme.dart';
 
 export 'note_text.dart' show noteBody;
@@ -1025,13 +1026,11 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       return true;
     }
     final line = _text.lineAt(at);
-    final task = _task.firstMatch(_text.line(line));
-    if (task == null || !_editable) return false;
-    _tick(_text.lineStart(line) + task.end - 3);
+    final box = _syntax.line(line).swaps.where((s) => s.kind == SwapKind.box || s.kind == SwapKind.doneBox).firstOrNull;
+    if (box == null || !_editable) return false;
+    _tick(_text.lineStart(line) + box.start);
     return true;
   }
-
-  static final _task = RegExp(r'^(?:[ \t]*>[ \t]?)*[ \t]*(?:[-*+]|\d{1,9}[.)])[ \t]+\[[ xX]\]');
 
   /// The link at [local] a click opens: on a line read as it renders, or
   /// anywhere with the command key.
@@ -1285,6 +1284,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   // the platform's input
 
   void _focusChanged() {
+    _leaving = false;
     if (_focus.hasFocus) {
       _openInput();
     } else {
@@ -1558,6 +1558,7 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   // pointers
 
   void _pointerDown(PointerDownEvent e) {
+    _leaving = false;
     widget.follow?.stop();
     _menu.remove();
     _unpoint();

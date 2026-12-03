@@ -832,7 +832,7 @@ class NoteLayout extends ChangeNotifier {
   /// The offset of the box of a task at [p], in the coordinates of the
   /// column, or null: a little around the box, or a square of [target]
   /// centered on it, the nearest box when several are in reach.
-  int? taskAt(Offset p, {double target = 44}) {
+  int? taskAt(Offset p, {required double target}) {
     final reach = math.max(target / 2, 0.0);
     int? found;
     var nearest = double.infinity;

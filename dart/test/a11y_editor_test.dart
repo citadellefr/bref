@@ -160,6 +160,30 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('leaving the editor or a pointer in it between Escape and Tab keeps Tab in the editor', (tester) async {
+      await pumpEditor(tester, 'texte');
+      await key(tester, LogicalKeyboardKey.escape);
+      before.requestFocus();
+      await tester.pump();
+      await key(tester, LogicalKeyboardKey.tab);
+      expect(inEditor(), isTrue);
+      await key(tester, LogicalKeyboardKey.tab);
+      await settle(tester);
+      expect(inEditor(), isTrue);
+      expect(hub.text, '\ttexte');
+      await finish(tester);
+
+      await pumpEditor(tester, 'texte');
+      await key(tester, LogicalKeyboardKey.escape);
+      await tester.tapAt(tester.getCenter(find.byType(NoteViewport)));
+      await tester.pump(kDoubleTapTimeout);
+      await key(tester, LogicalKeyboardKey.tab);
+      await settle(tester);
+      expect(inEditor(), isTrue);
+      expect(hub.text, contains('\t'));
+      await finish(tester);
+    });
+
     testWidgets('Tab and Shift+Tab still move in tables and indent lists and paragraphs', (tester) async {
       await pumpEditor(tester, '| a | b |\n|---|---|\n| c | d |');
       (int, int) selection() => (marks(tester).start, marks(tester).end);
@@ -207,6 +231,26 @@ void main() {
       await finish(tester);
     });
 
+    testWidgets('Ctrl+Enter ticks no task written in a block of code', (tester) async {
+      await pumpEditor(tester, '```\n- [ ] x\n```\n- [ ] y');
+      await key(tester, LogicalKeyboardKey.arrowDown);
+      await key(tester, LogicalKeyboardKey.enter, control: true);
+      await settle(tester);
+      expect(hub.text, startsWith('```\n'));
+      expect(hub.text, contains('- [ ] x\n'));
+      expect(hub.text, isNot(contains('[x]')));
+      await finish(tester);
+
+      await pumpEditor(tester, '```\n- [ ] x\n```\n- [ ] y');
+      for (var i = 0; i < 3; i++) {
+        await key(tester, LogicalKeyboardKey.arrowDown);
+      }
+      await key(tester, LogicalKeyboardKey.enter, control: true);
+      await settle(tester);
+      expect(hub.text, '```\n- [ ] x\n```\n- [x] y');
+      await finish(tester);
+    });
+
     testWidgets('Ctrl+Enter ticks nothing when the note cannot be written', (tester) async {
       await pumpEditor(tester, '- [ ] à faire', readOnly: true);
       await key(tester, LogicalKeyboardKey.enter, control: true);
@@ -239,8 +283,22 @@ void main() {
       final recorder = ui.PictureRecorder();
       final spy = _SpyCanvas(Canvas(recorder));
       note(tester).paint(_RecordingPaintingContext(spy), Offset.zero);
-      recorder.endRecording().dispose();
-      return [for (final (r, c) in spy.rrects) if (c.toARGB32() == color.toARGB32()) r.outerRect].single;
+      final picture = recorder.endRecording();
+      final rect = [for (final (r, c) in spy.rrects) if (c.toARGB32() == color.toARGB32()) r.outerRect].single;
+      final crop = ui.PictureRecorder();
+      Canvas(crop)
+        ..translate(-rect.left, -rect.top)
+        ..drawPicture(picture);
+      final image = crop.endRecording().toImageSync(rect.width.ceil(), rect.height.ceil());
+      final bytes = (await tester.runAsync(image.toByteData))!;
+      final inks = {
+        for (var i = 0; i < bytes.lengthInBytes; i += 4)
+          bytes.getUint8(i + 3) << 24 | bytes.getUint8(i) << 16 | bytes.getUint8(i + 1) << 8 | bytes.getUint8(i + 2),
+      };
+      expect(inks, contains(BrefTheme.onPeer(color).toARGB32()));
+      image.dispose();
+      picture.dispose();
+      return rect;
     }
 
     await pumpEditor(tester, 'texte');
@@ -327,6 +385,9 @@ class _SpyCanvas implements Canvas {
     rrects.add((rrect, paint.color));
     _inner.drawRRect(rrect, paint);
   }
+
+  @override
+  void drawParagraph(ui.Paragraph paragraph, Offset offset) => _inner.drawParagraph(paragraph, offset);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
