@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0 — 2026-12-03
+
+- Dart: long notes stay responsive: `NoteLayout` lays out incrementally,
+  forgets deleted lines and bounds the chart cache with LRU eviction,
+  `NoteSyntax` re-parses only what an edit touches, `RenderNote.paint` walks
+  only the visible lines, and authorship is tracked incrementally.
+- Dart: accessibility: light and dark `BrefTheme`, translatable labels through
+  `BrefStrings`, `Semantics` for the editor and peer labels, a keyboard exit
+  (`Escape` then `Tab`) that no longer traps focus, `Ctrl+Enter` opens links
+  and toggles task boxes outside code blocks, and minimum touch targets.
+
 ## 0.11.0 — 2026-12-02
 
 - Go: `ReadMeta` and comment reconciliation strictly validate and clamp offsets,
