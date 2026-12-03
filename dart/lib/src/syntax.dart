@@ -109,11 +109,11 @@ typedef Swap = ({int start, int end, SwapKind kind, String text});
 typedef TableLine = ({int first, int last, List<Align> align, List<Span> cells, bool header, bool delimiter});
 
 /// What a block shows in place of its source.
-enum FigureKind { math, chart }
+enum FigureKind { math, chart, diagram }
 
-/// A line of a block that reads as a figure, a formula or a chart: [first]
-/// to [last] are its lines, its fences included, and [source] what is
-/// written between them.
+/// A line of a block that reads as a figure, a formula, a chart or a
+/// diagram: [first] to [last] are its lines, its fences included, and
+/// [source] what is written between them.
 typedef FigureLine = ({int first, int last, FigureKind kind, String source});
 
 /// A line's pieces: [ends] are where each one ends, [marks] what it is.

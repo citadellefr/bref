@@ -260,11 +260,15 @@ class NoteSyntax {
   }
 
   /// What the block [n] is drawn as, when it is closed and a block of the
-  /// note itself: math, or code that says it is a chart.
+  /// note itself: math, or code that says it is a chart or a diagram.
   static FigureKind? _figureKind(MdNode n) {
     if (n.kind == MdKind.mathBlock) return FigureKind.math;
-    if (n.kind == MdKind.codeBlock && n.info.trim().split(RegExp(r'\s')).first.toLowerCase() == 'chart') return FigureKind.chart;
-    return null;
+    if (n.kind != MdKind.codeBlock) return null;
+    return switch (n.info.trim().split(RegExp(r'\s')).first.toLowerCase()) {
+      'chart' => FigureKind.chart,
+      'mermaid' || 'diagram' => FigureKind.diagram,
+      _ => null,
+    };
   }
 
   /// The line [s] of the block of code [n], or of front matter, its pieces colored when the language is known.

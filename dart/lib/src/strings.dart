@@ -60,6 +60,10 @@ class BrefStrings {
   String get chartTitle => 'Title';
   String get category => 'Category';
   String series(int n) => 'Series $n';
+  String get flowchart => 'Flowchart';
+  String get sequenceDiagram => 'Sequence diagram';
+  String step(int n) => 'Step $n';
+  String get message => 'Message';
   String get link => 'Link';
   String get linkText => 'text';
   String get today => 'Today';
