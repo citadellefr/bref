@@ -129,12 +129,8 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       for (var i = 0; i < times; i++) {
         final t = from + Duration(milliseconds: 100 * i);
-        if (i == times - 1) {
-          await mouse.down(at(tester, offset), timeStamp: t);
-        } else {
-          await mouse.down(at(tester, offset), timeStamp: t);
-          await mouse.up(timeStamp: t + const Duration(milliseconds: 50));
-        }
+        await mouse.down(at(tester, offset), timeStamp: t);
+        if (i < times - 1) await mouse.up(timeStamp: t + const Duration(milliseconds: 50));
       }
       return mouse;
     }
