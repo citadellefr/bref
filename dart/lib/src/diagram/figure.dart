@@ -9,11 +9,7 @@ import 'spec.dart';
 
 /// Pure Dart/Canvas renderer for a parsed Mermaid [DiagramSpec].
 class DiagramFigure extends Figure {
-  DiagramFigure(
-    this.spec,
-    this.theme, {
-    TextScaler textScaler = TextScaler.noScaling,
-  }) : _scaler = textScaler {
+  DiagramFigure(this.spec, this.theme, {TextScaler textScaler = TextScaler.noScaling}) : _scaler = textScaler {
     final baseSize = theme.text.fontSize ?? 16.0;
     final textScale = (textScaler.scale(baseSize) / baseSize).clamp(0.5, 4.0);
     switch (spec) {
@@ -46,10 +42,8 @@ class DiagramFigure extends Figure {
 
   Color get _nodeStroke => theme.accent.withValues(alpha: _isDark ? 0.80 : 0.75);
 
-  Color get _decisionFill => Color.alphaBlend(
-        theme.accent.withValues(alpha: _isDark ? 0.18 : 0.10),
-        theme.codeBackground,
-      );
+  Color get _decisionFill =>
+      Color.alphaBlend(theme.accent.withValues(alpha: _isDark ? 0.18 : 0.10), theme.codeBackground);
 
   Color get _subgraphFill => theme.codeBackground.withValues(alpha: _isDark ? 0.35 : 0.45);
 
@@ -61,18 +55,13 @@ class DiagramFigure extends Figure {
 
   Color get _noteFill => theme.highlight;
 
-  Color get _noteStroke =>
-      theme.callouts.length > 2 ? theme.callouts[2].withValues(alpha: 0.72) : theme.muted;
+  Color get _noteStroke => theme.callouts.length > 2 ? theme.callouts[2].withValues(alpha: 0.72) : theme.muted;
 
-  Color get _activationFill => Color.alphaBlend(
-        theme.accent.withValues(alpha: _isDark ? 0.30 : 0.18),
-        theme.codeBackground,
-      );
+  Color get _activationFill =>
+      Color.alphaBlend(theme.accent.withValues(alpha: _isDark ? 0.30 : 0.18), theme.codeBackground);
 
-  Color get _blockTagFill => Color.alphaBlend(
-        theme.accent.withValues(alpha: _isDark ? 0.26 : 0.14),
-        theme.codeBackground,
-      );
+  Color get _blockTagFill =>
+      Color.alphaBlend(theme.accent.withValues(alpha: _isDark ? 0.26 : 0.14), theme.codeBackground);
 
   TextPainter _makeText(
     String text, {
@@ -83,12 +72,7 @@ class DiagramFigure extends Figure {
     TextAlign align = TextAlign.center,
   }) {
     final baseFontSize = theme.text.fontSize ?? 16.0;
-    final style = theme.text.copyWith(
-      fontSize: baseFontSize * scale,
-      fontWeight: fontWeight,
-      height: 1.25,
-      color: _fg,
-    );
+    final style = theme.text.copyWith(fontSize: baseFontSize * scale, fontWeight: fontWeight, height: 1.25, color: _fg);
     final tp = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: TextDirection.ltr,
@@ -200,8 +184,7 @@ class DiagramFigure extends Figure {
 
   void _paintFlowNode(Canvas canvas, PlacedFlowNode placed) {
     final r = placed.rect;
-    final fill = Paint()
-      ..color = placed.node.shape == FlowNodeShape.diamond ? _decisionFill : _nodeFill;
+    final fill = Paint()..color = placed.node.shape == FlowNodeShape.diamond ? _decisionFill : _nodeFill;
     final stroke = Paint()
       ..color = _nodeStroke
       ..style = PaintingStyle.stroke
@@ -467,13 +450,7 @@ class DiagramFigure extends Figure {
   // Vector primitives
   // -------------------------------------------------------------------------
 
-  void _drawDashedPath(
-    Canvas canvas,
-    Path path,
-    Paint paint, {
-    double dash = 6,
-    double gap = 4,
-  }) {
+  void _drawDashedPath(Canvas canvas, Path path, Paint paint, {double dash = 6, double gap = 4}) {
     for (final metric in path.computeMetrics()) {
       var d = 0.0;
       while (d < metric.length) {
@@ -484,14 +461,7 @@ class DiagramFigure extends Figure {
     }
   }
 
-  void _drawFilledArrowhead(
-    Canvas canvas,
-    Offset tip,
-    double angle,
-    double length,
-    double halfWidth,
-    Color color,
-  ) {
+  void _drawFilledArrowhead(Canvas canvas, Offset tip, double angle, double length, double halfWidth, Color color) {
     final cos = math.cos(angle);
     final sin = math.sin(angle);
     final base = Offset(tip.dx - cos * length, tip.dy - sin * length);
@@ -504,14 +474,7 @@ class DiagramFigure extends Figure {
     canvas.drawPath(path, Paint()..color = color);
   }
 
-  void _drawOpenArrowhead(
-    Canvas canvas,
-    Offset tip,
-    double angle,
-    double length,
-    double halfWidth,
-    Paint stroke,
-  ) {
+  void _drawOpenArrowhead(Canvas canvas, Offset tip, double angle, double length, double halfWidth, Paint stroke) {
     final cos = math.cos(angle);
     final sin = math.sin(angle);
     final base = Offset(tip.dx - cos * length, tip.dy - sin * length);
@@ -523,22 +486,12 @@ class DiagramFigure extends Figure {
     canvas.drawPath(path, stroke);
   }
 
-  void _drawCrossHead(
-    Canvas canvas,
-    Offset tip,
-    double angle,
-    double radius,
-    Paint stroke,
-  ) {
+  void _drawCrossHead(Canvas canvas, Offset tip, double angle, double radius, Paint stroke) {
     final cos = math.cos(angle);
     final sin = math.sin(angle);
     final center = Offset(tip.dx - cos * (radius + 1.0), tip.dy - sin * (radius + 1.0));
     canvas
-      ..drawLine(
-        Offset(center.dx - radius, center.dy - radius),
-        Offset(center.dx + radius, center.dy + radius),
-        stroke,
-      )
+      ..drawLine(Offset(center.dx - radius, center.dy - radius), Offset(center.dx + radius, center.dy + radius), stroke)
       ..drawLine(
         Offset(center.dx - radius, center.dy + radius),
         Offset(center.dx + radius, center.dy - radius),

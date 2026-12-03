@@ -41,10 +41,10 @@ Map<String, Object?> dump(MdNode n) {
 
 /// [v] with the keys of its maps sorted, as Go writes them.
 Object? _canon(Object? v) => switch (v) {
-      Map<String, Object?>() => {for (final k in v.keys.toList()..sort()) k: _canon(v[k])},
-      List<Object?>() => [for (final e in v) _canon(e)],
-      _ => v,
-    };
+  Map<String, Object?>() => {for (final k in v.keys.toList()..sort()) k: _canon(v[k])},
+  List<Object?>() => [for (final e in v) _canon(e)],
+  _ => v,
+};
 
 void main() {
   test('finds the trees the Go parser finds', () {

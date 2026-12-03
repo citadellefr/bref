@@ -14,7 +14,11 @@ void main() {
     if (font && MathFont.loaded == null) await tester.runAsync(MathFont.load);
     final session = localNote(text);
     addTearDown(session.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BrefEditor(session: session, autofocus: true))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: BrefEditor(session: session, autofocus: true)),
+      ),
+    );
     await tester.pump();
     return tester.widget<NoteViewport>(find.byType(NoteViewport)).layout;
   }

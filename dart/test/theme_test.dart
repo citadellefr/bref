@@ -22,9 +22,7 @@ void main() {
     return theme;
   }
 
-  testWidgets('light and dark themes differ in palettes and are stable', (
-    tester,
-  ) async {
+  testWidgets('light and dark themes differ in palettes and are stable', (tester) async {
     final light = await derive(tester, Brightness.light);
     final dark = await derive(tester, Brightness.dark);
     expect(light, isNot(dark));
@@ -100,9 +98,7 @@ void main() {
     expect(base == Object(), isFalse);
   });
 
-  testWidgets('peers and authors pick a stable color of the palette', (
-    tester,
-  ) async {
+  testWidgets('peers and authors pick a stable color of the palette', (tester) async {
     final t = await derive(tester, Brightness.light);
     expect(t.peer(1), t.peers[1]);
     expect(t.peer(t.peers.length + 2), t.peers[2]);
@@ -148,9 +144,7 @@ void main() {
     expect(t.style(0, 0), t.text);
   });
 
-  testWidgets('code tokens take their color, comments in italics', (
-    tester,
-  ) async {
+  testWidgets('code tokens take their color, comments in italics', (tester) async {
     final t = await derive(tester, Brightness.light);
     for (final token in Token.values) {
       final s = t.style(Mark.token(token), 0);

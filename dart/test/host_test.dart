@@ -36,10 +36,7 @@ void main() {
   });
 
   test('upload and version are unsupported by default', () {
-    expect(
-      () => host.upload(Uint8List(0), 'a.png', 'image/png'),
-      throwsUnsupportedError,
-    );
+    expect(() => host.upload(Uint8List(0), 'a.png', 'image/png'), throwsUnsupportedError);
     expect(() => host.version('v1'), throwsUnsupportedError);
   });
 
@@ -70,10 +67,7 @@ void main() {
 
   test('a link leads to the web, relative paths and the host schemes only', () {
     const web = _Web();
-    expect(
-      linkUri(web, 'https://x.org', wiki: false),
-      Uri.parse('https://x.org'),
-    );
+    expect(linkUri(web, 'https://x.org', wiki: false), Uri.parse('https://x.org'));
     expect(linkUri(web, 'mailto:a@b.c', wiki: false), isNotNull);
     expect(linkUri(web, 'rel/path', wiki: false), Uri.parse('rel/path'));
     expect(linkUri(web, 'user:7', wiki: false), Uri.parse('user:7'));

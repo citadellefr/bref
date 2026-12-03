@@ -62,7 +62,12 @@ Callout? calloutOf(String line, int from) {
   final m = _calloutHead.firstMatch(line.substring(from));
   if (m == null) return null;
   final name = m[2]!;
-  return (kind: _calloutKinds[name.toLowerCase()] ?? CalloutKind.note, name: name, start: from + m[1]!.length, end: from + m.end);
+  return (
+    kind: _calloutKinds[name.toLowerCase()] ?? CalloutKind.note,
+    name: name,
+    start: from + m[1]!.length,
+    end: from + m.end,
+  );
 }
 
 /// What the preview shows in place of a piece of a line.
@@ -118,7 +123,16 @@ typedef FigureLine = ({int first, int last, FigureKind kind, String source});
 
 /// A line's pieces: [ends] are where each one ends, [marks] what it is.
 final class LineSyntax {
-  const LineSyntax(this.ends, this.marks, {this.heading = 0, this.block = false, this.callout, this.table, this.figure, this.swaps = const []});
+  const LineSyntax(
+    this.ends,
+    this.marks, {
+    this.heading = 0,
+    this.block = false,
+    this.callout,
+    this.table,
+    this.figure,
+    this.swaps = const [],
+  });
 
   final List<int> ends;
   final List<int> marks;
@@ -143,8 +157,16 @@ final class LineSyntax {
   final List<Swap> swaps;
 
   /// This line as one of the block [figure] is drawn for.
-  LineSyntax inFigure(FigureLine figure) =>
-      LineSyntax(ends, marks, heading: heading, block: block, callout: callout, table: table, figure: figure, swaps: swaps);
+  LineSyntax inFigure(FigureLine figure) => LineSyntax(
+    ends,
+    marks,
+    heading: heading,
+    block: block,
+    callout: callout,
+    table: table,
+    figure: figure,
+    swaps: swaps,
+  );
 
   /// This line of [length] with [runs] of code marked on top of what it is,
   /// the code starting at column [from].
@@ -195,18 +217,33 @@ LineSyntax readLine(MdNode block, String line, int lo, {Callout? callout, bool h
       kinds.add(marks[i]);
     }
   }
-  r.swaps.sort((a, b) => a.start != b.start ? a.start - b.start : (a.end != b.end ? b.end - a.end : a.kind.index - b.kind.index));
+  r.swaps.sort(
+    (a, b) => a.start != b.start ? a.start - b.start : (a.end != b.end ? b.end - a.end : a.kind.index - b.kind.index),
+  );
   final cells = r.cells;
   final grid = table == null || line.length > longLine || (cells == null && !r.delimiter)
       ? null
-      : (first: table.$1, last: table.$2, align: r.align, cells: cells ?? const <Span>[], header: r.rowHeader, delimiter: r.delimiter);
-  return LineSyntax(ends, kinds, heading: r.heading, block: r.block, callout: callout?.kind, table: grid, swaps: r.swaps);
+      : (
+          first: table.$1,
+          last: table.$2,
+          align: r.align,
+          cells: cells ?? const <Span>[],
+          header: r.rowHeader,
+          delimiter: r.delimiter,
+        );
+  return LineSyntax(
+    ends,
+    kinds,
+    heading: r.heading,
+    block: r.block,
+    callout: callout?.kind,
+    table: grid,
+    swaps: r.swaps,
+  );
 }
 
 class _LineReader {
-  _LineReader(this.line, this.lo, this.callout)
-      : hi = lo + line.length,
-        marks = Uint32List(line.length);
+  _LineReader(this.line, this.lo, this.callout) : hi = lo + line.length, marks = Uint32List(line.length);
 
   final String line;
   final Callout? callout;
@@ -297,7 +334,9 @@ class _LineReader {
         markFlags = Mark.table | Mark.markup;
         swap = null;
         rowHeader = n.header;
-        cells = [for (final c in n.children) (start: math.max(c.start - lo, 0), end: math.min(c.end - lo, line.length))];
+        cells = [
+          for (final c in n.children) (start: math.max(c.start - lo, 0), end: math.min(c.end - lo, line.length)),
+        ];
       case MdKind.definition:
         swap = null;
       case MdKind.footnoteDef:
@@ -328,13 +367,17 @@ class _LineReader {
         }
       case MdKind.image:
         flags = Mark.link | Mark.image;
-        if (n.start >= lo && n.end <= hi && n.dest.isNotEmpty) _swap((start: n.start, end: n.end), SwapKind.picture, _uri(n));
+        if (n.start >= lo && n.end <= hi && n.dest.isNotEmpty) {
+          _swap((start: n.start, end: n.end), SwapKind.picture, _uri(n));
+        }
       case MdKind.inlineHtml:
         flags = Mark.html;
       case MdKind.math:
         flags = Mark.math;
         markFlags = Mark.math | Mark.markup;
-        if (n.start >= lo && n.end <= hi) _swap((start: n.start, end: n.end), n.display ? SwapKind.display : SwapKind.formula, n.literal);
+        if (n.start >= lo && n.end <= hi) {
+          _swap((start: n.start, end: n.end), n.display ? SwapKind.display : SwapKind.formula, n.literal);
+        }
       case MdKind.entity:
         if (n.start >= lo && n.end <= hi) _swap((start: n.start, end: n.end), SwapKind.text, n.literal);
       default:

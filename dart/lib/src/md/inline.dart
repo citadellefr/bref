@@ -57,7 +57,8 @@ class _Inl {
 }
 
 class _Delimiter {
-  _Delimiter(this.char, this.count, this.node, this.prev, {required this.canOpen, required this.canClose}) : orig = count;
+  _Delimiter(this.char, this.count, this.node, this.prev, {required this.canOpen, required this.canClose})
+    : orig = count;
 
   final int char;
   int count;
@@ -253,12 +254,12 @@ class InlineParser {
   }
 
   bool _special(int c) => switch (c) {
-        0x0A || 0x60 || 0x5B || 0x5D || 0x5C || 0x21 || 0x3C || 0x26 || 0x2A || 0x5F => true,
-        0x7E => _ext(MdSyntax.strike),
-        0x3D => _ext(MdSyntax.highlight),
-        0x24 => _ext(MdSyntax.math),
-        _ => false,
-      };
+    0x0A || 0x60 || 0x5B || 0x5D || 0x5C || 0x21 || 0x3C || 0x26 || 0x2A || 0x5F => true,
+    0x7E => _ext(MdSyntax.strike),
+    0x3D => _ext(MdSyntax.highlight),
+    0x24 => _ext(MdSyntax.math),
+    _ => false,
+  };
 
   bool _str(_Inl p) {
     final start = pos;
@@ -335,7 +336,10 @@ class InlineParser {
     }
     final j = i + n;
     var content = text.substring(open, i).replaceAll('\n', ' ');
-    if (content.length > 1 && content.startsWith(' ') && content.endsWith(' ') && content.replaceAll(' ', '').isNotEmpty) {
+    if (content.length > 1 &&
+        content.startsWith(' ') &&
+        content.endsWith(' ') &&
+        content.replaceAll(' ', '').isNotEmpty) {
       content = content.substring(1, content.length - 1);
     }
     if (table) content = content.replaceAll(r'\|', '|');
@@ -426,7 +430,8 @@ class InlineParser {
       canClose = right && (!left || afterPunct);
     }
     final node = _addText(p, start, pos);
-    final push = (canOpen || canClose) &&
+    final push =
+        (canOpen || canClose) &&
         switch (c) {
           0x7E => n <= 2,
           0x3D => n == 2,
@@ -1075,7 +1080,8 @@ bool _isHigh(int c) => c >= 0xD800 && c < 0xDC00;
 
 bool _isLow(int c) => c >= 0xDC00 && c < 0xE000;
 
-int _codePointLength(String s, int i) => _isHigh(s.codeUnitAt(i)) && i + 1 < s.length && _isLow(s.codeUnitAt(i + 1)) ? 2 : 1;
+int _codePointLength(String s, int i) =>
+    _isHigh(s.codeUnitAt(i)) && i + 1 < s.length && _isLow(s.codeUnitAt(i + 1)) ? 2 : 1;
 
 /// The code point at [i] of [s].
 int codePointAt(String s, int i) {
@@ -1088,7 +1094,9 @@ int codePointAt(String s, int i) {
 
 int _schemeLength(String s, int at) {
   for (final scheme in const ['http://', 'https://', 'ftp://']) {
-    if (s.length - at > scheme.length && s.substring(at, at + scheme.length).toLowerCase() == scheme) return scheme.length;
+    if (s.length - at > scheme.length && s.substring(at, at + scheme.length).toLowerCase() == scheme) {
+      return scheme.length;
+    }
   }
   return 0;
 }

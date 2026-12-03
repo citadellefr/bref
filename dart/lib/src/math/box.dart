@@ -33,9 +33,7 @@ class SpaceBox extends MathBox {
 
 /// A glyph of the font at [scale], its outline filled.
 class GlyphBox extends MathBox {
-  GlyphBox(this.shape, this.scale, this.width, this.ink)
-      : height = shape.height * scale,
-        depth = shape.depth * scale;
+  GlyphBox(this.shape, this.scale, this.width, this.ink) : height = shape.height * scale, depth = shape.depth * scale;
 
   final GlyphShape shape;
   final double scale;
@@ -65,7 +63,8 @@ class RuleBox extends MathBox {
   final double width, height, depth;
 
   @override
-  void paint(Canvas canvas, double x, double y) => canvas.drawRect(Rect.fromLTRB(x, y - height, x + width, y + depth), ink);
+  void paint(Canvas canvas, double x, double y) =>
+      canvas.drawRect(Rect.fromLTRB(x, y - height, x + width, y + depth), ink);
 }
 
 /// The outline of a rectangle, drawn inside it.
@@ -92,9 +91,9 @@ class FrameBox extends MathBox {
 /// Text the font has no glyphs for, set by the engine.
 class TextBox extends MathBox {
   TextBox(this.paragraph)
-      : width = paragraph.maxIntrinsicWidth,
-        height = paragraph.alphabeticBaseline,
-        depth = paragraph.height - paragraph.alphabeticBaseline;
+    : width = paragraph.maxIntrinsicWidth,
+      height = paragraph.alphabeticBaseline,
+      depth = paragraph.height - paragraph.alphabeticBaseline;
 
   final Paragraph paragraph;
   var _disposed = false;
@@ -134,7 +133,8 @@ class GroupBox extends MathBox {
   }
 
   /// [box] raised by [up].
-  GroupBox.raised(MathBox box, double up) : this([(box: box, dx: 0, up: up)], box.width, box.height + up, box.depth - up);
+  GroupBox.raised(MathBox box, double up)
+    : this([(box: box, dx: 0, up: up)], box.width, box.height + up, box.depth - up);
 
   /// What [children] cover, from the baseline's start to the rightmost end.
   factory GroupBox.around(List<Placed> children) {

@@ -211,39 +211,86 @@ const _stops = {'}', '&', r'\\', r'\cr', r'\right', r'\middle', r'\end'};
 const _styles = {r'\displaystyle': 0, r'\textstyle': 1, r'\scriptstyle': 2, r'\scriptscriptstyle': 3};
 
 const _declared = {
-  r'\rm': Variant.roman, r'\bf': Variant.bold, r'\it': Variant.italic, r'\cal': Variant.script, r'\sf': Variant.sans,
-  r'\tt': Variant.mono, r'\frak': Variant.fraktur, r'\Bbb': Variant.doubleStruck,
+  r'\rm': Variant.roman,
+  r'\bf': Variant.bold,
+  r'\it': Variant.italic,
+  r'\cal': Variant.script,
+  r'\sf': Variant.sans,
+  r'\tt': Variant.mono,
+  r'\frak': Variant.fraktur,
+  r'\Bbb': Variant.doubleStruck,
 };
 
 const _alphabets = {
-  'mathrm': Variant.roman, 'mathup': Variant.roman, 'mathnormal': Variant.normal, 'mathbf': Variant.bold,
-  'mathit': Variant.italic, 'boldsymbol': Variant.boldItalic, 'bm': Variant.boldItalic, 'mathbfit': Variant.boldItalic,
-  'mathcal': Variant.script, 'mathscr': Variant.script, 'mathfrak': Variant.fraktur, 'mathbb': Variant.doubleStruck,
-  'mathsf': Variant.sans, 'mathtt': Variant.mono,
+  'mathrm': Variant.roman,
+  'mathup': Variant.roman,
+  'mathnormal': Variant.normal,
+  'mathbf': Variant.bold,
+  'mathit': Variant.italic,
+  'boldsymbol': Variant.boldItalic,
+  'bm': Variant.boldItalic,
+  'mathbfit': Variant.boldItalic,
+  'mathcal': Variant.script,
+  'mathscr': Variant.script,
+  'mathfrak': Variant.fraktur,
+  'mathbb': Variant.doubleStruck,
+  'mathsf': Variant.sans,
+  'mathtt': Variant.mono,
 };
 
 const _texts = {
-  'text': Variant.roman, 'textrm': Variant.roman, 'textnormal': Variant.roman, 'textup': Variant.roman,
-  'mbox': Variant.roman, 'hbox': Variant.roman, 'textbf': Variant.bold, 'textit': Variant.italic,
-  'textsf': Variant.sans, 'texttt': Variant.mono,
+  'text': Variant.roman,
+  'textrm': Variant.roman,
+  'textnormal': Variant.roman,
+  'textup': Variant.roman,
+  'mbox': Variant.roman,
+  'hbox': Variant.roman,
+  'textbf': Variant.bold,
+  'textit': Variant.italic,
+  'textsf': Variant.sans,
+  'texttt': Variant.mono,
 };
 
 const _spaces = {
-  ',': 3.0, 'thinspace': 3.0, ':': 4.0, '>': 4.0, 'medspace': 4.0, ';': 5.0, 'thickspace': 5.0, '!': -3.0,
-  'negthinspace': -3.0, 'negmedspace': -4.0, 'negthickspace': -5.0, ' ': 6.0, 'space': 6.0, 'nobreakspace': 6.0,
-  'enspace': 9.0, 'quad': 18.0, 'qquad': 36.0,
+  ',': 3.0,
+  'thinspace': 3.0,
+  ':': 4.0,
+  '>': 4.0,
+  'medspace': 4.0,
+  ';': 5.0,
+  'thickspace': 5.0,
+  '!': -3.0,
+  'negthinspace': -3.0,
+  'negmedspace': -4.0,
+  'negthickspace': -5.0,
+  ' ': 6.0,
+  'space': 6.0,
+  'nobreakspace': 6.0,
+  'enspace': 9.0,
+  'quad': 18.0,
+  'qquad': 36.0,
 };
 
 const _classes = {
-  'mathord': Cls.ord, 'mathop': Cls.op, 'mathbin': Cls.bin, 'mathrel': Cls.rel, 'mathopen': Cls.open,
-  'mathclose': Cls.close, 'mathpunct': Cls.punct, 'mathinner': Cls.inner,
+  'mathord': Cls.ord,
+  'mathop': Cls.op,
+  'mathbin': Cls.bin,
+  'mathrel': Cls.rel,
+  'mathopen': Cls.open,
+  'mathclose': Cls.close,
+  'mathpunct': Cls.punct,
+  'mathinner': Cls.inner,
 };
 
 const _bigs = {'big': 1, 'Big': 2, 'bigg': 3, 'Bigg': 4};
 
 const _matrices = {
-  'matrix': (0, 0), 'pmatrix': (0x28, 0x29), 'bmatrix': (0x5B, 0x5D), 'Bmatrix': (0x7B, 0x7D),
-  'vmatrix': (0x7C, 0x7C), 'Vmatrix': (0x2016, 0x2016),
+  'matrix': (0, 0),
+  'pmatrix': (0x28, 0x29),
+  'bmatrix': (0x5B, 0x5D),
+  'Bmatrix': (0x7B, 0x7D),
+  'vmatrix': (0x7C, 0x7C),
+  'Vmatrix': (0x2016, 0x2016),
 };
 
 const _aligned = {'aligned', 'align', 'alignat', 'alignedat', 'split', 'eqnarray', 'flalign'};
@@ -251,9 +298,21 @@ const _aligned = {'aligned', 'align', 'alignat', 'alignedat', 'split', 'eqnarray
 const _gathered = {'gathered', 'gather', 'equation', 'multline', 'displaymath', 'math'};
 
 const _colors = {
-  'black': 0xFF000000, 'white': 0xFFFFFFFF, 'gray': 0xFF808080, 'grey': 0xFF808080, 'red': 0xFFE03131,
-  'orange': 0xFFE8590C, 'yellow': 0xFFF08C00, 'green': 0xFF2F9E44, 'teal': 0xFF0C8599, 'cyan': 0xFF1098AD,
-  'blue': 0xFF1C7ED6, 'purple': 0xFF7048E8, 'violet': 0xFF7048E8, 'magenta': 0xFFD6336C, 'pink': 0xFFD6336C,
+  'black': 0xFF000000,
+  'white': 0xFFFFFFFF,
+  'gray': 0xFF808080,
+  'grey': 0xFF808080,
+  'red': 0xFFE03131,
+  'orange': 0xFFE8590C,
+  'yellow': 0xFFF08C00,
+  'green': 0xFF2F9E44,
+  'teal': 0xFF0C8599,
+  'cyan': 0xFF1098AD,
+  'blue': 0xFF1C7ED6,
+  'purple': 0xFF7048E8,
+  'violet': 0xFF7048E8,
+  'magenta': 0xFFD6336C,
+  'pink': 0xFFD6336C,
   'brown': 0xFF8D6E63,
 };
 
@@ -402,7 +461,19 @@ class _Parser {
     variant = saved;
     if (over == null) return nodes;
     final stack = Frac(over, nodes, rule: infix == r'\over');
-    return [if (infix == r'\choose') Delimited(0x28, [[stack]], const [], 0x29) else stack];
+    return [
+      if (infix == r'\choose')
+        Delimited(
+          0x28,
+          [
+            [stack],
+          ],
+          const [],
+          0x29,
+        )
+      else
+        stack,
+    ];
   }
 
   /// [base] with the scripts and primes that follow it.
@@ -599,7 +670,14 @@ class _Parser {
       case 'binom' || 'dbinom' || 'tbinom':
         final num = _arg();
         final stack = Frac(num, _arg(), rule: false, level: name == 'dbinom' ? 0 : (name == 'tbinom' ? 1 : null));
-        return Delimited(0x28, [[stack]], const [], 0x29);
+        return Delimited(
+          0x28,
+          [
+            [stack],
+          ],
+          const [],
+          0x29,
+        );
       case 'sqrt':
         final index = _optional();
         return Radical(_arg(), index);
@@ -635,7 +713,14 @@ class _Parser {
         final whole = body is Sym ? negated[body.rune] : null;
         return whole == null ? Not(body) : Sym(whole, Cls.rel);
       case 'pmod':
-        return Group([const Space(8), const Sym(0x28, Cls.open), const TextNode('mod', Variant.roman), const Space(6), ..._arg(), const Sym(0x29, Cls.close)]);
+        return Group([
+          const Space(8),
+          const Sym(0x28, Cls.open),
+          const TextNode('mod', Variant.roman),
+          const Space(6),
+          ..._arg(),
+          const Sym(0x29, Cls.close),
+        ]);
       case 'bmod':
         return const Classed(Cls.bin, [TextNode('mod', Variant.roman)]);
       case 'mod':
@@ -679,15 +764,38 @@ class _Parser {
     final delimiters = _matrices[name];
     if (delimiters != null) {
       final table = Table(rows);
-      return delimiters.$1 == 0 ? table : Delimited(delimiters.$1, [[table]], const [], delimiters.$2);
+      return delimiters.$1 == 0
+          ? table
+          : Delimited(
+              delimiters.$1,
+              [
+                [table],
+              ],
+              const [],
+              delimiters.$2,
+            );
     }
     if (_aligned.contains(name)) return Table(rows, pairs: true, display: true, jot: 0.3);
     if (_gathered.contains(name)) return Table(rows, display: true, jot: 0.3);
     return switch (name) {
       'array' || 'subarray' => Table(rows, aligns: spec),
       'smallmatrix' => Styled(2, [Table(rows, sep: 0.5)]),
-      'cases' || 'dcases' => Delimited(0x7B, [[Table(rows, aligns: 'll', display: name == 'dcases', jot: 0.2)]], const [], 0),
-      'rcases' => Delimited(0, [[Table(rows, aligns: 'll', jot: 0.2)]], const [], 0x7D),
+      'cases' || 'dcases' => Delimited(
+        0x7B,
+        [
+          [Table(rows, aligns: 'll', display: name == 'dcases', jot: 0.2)],
+        ],
+        const [],
+        0,
+      ),
+      'rcases' => Delimited(
+        0,
+        [
+          [Table(rows, aligns: 'll', jot: 0.2)],
+        ],
+        const [],
+        0x7D,
+      ),
       _ => Group([Bad('\\begin{$name}'), Table(rows)]),
     };
   }

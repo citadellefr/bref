@@ -15,10 +15,16 @@ import 'package:trame/trame.dart';
 
 Future<BrefTheme> _theme(WidgetTester tester) async {
   late BrefTheme theme;
-  await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
-    theme = BrefTheme.of(context);
-    return const SizedBox();
-  })));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) {
+          theme = BrefTheme.of(context);
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
   return theme;
 }
 
@@ -46,7 +52,14 @@ List<Object?> _syntaxSnapshot(LineSyntax s) {
   final t = s.table;
   final table = t == null
       ? null
-      : [t.first, t.last, t.align, [for (final c in t.cells) (c.start, c.end)], t.header, t.delimiter];
+      : [
+          t.first,
+          t.last,
+          t.align,
+          [for (final c in t.cells) (c.start, c.end)],
+          t.header,
+          t.delimiter,
+        ];
   final f = s.figure;
   final figure = f == null ? null : [f.first, f.last, f.kind, f.source];
   return [s.ends, s.marks, s.heading, s.block, s.callout, table, figure, s.swaps];
@@ -64,8 +77,11 @@ void _expectSyntaxParity(NoteText text, NoteSyntax incremental, String expected)
     expect(text.lineEnd(i), freshText.lineEnd(i), reason: 'lineEnd($i)');
     expect(text.lineAt(text.lineStart(i)), i, reason: 'lineAt(start $i)');
     expect(text.lineAt(text.lineEnd(i)), i, reason: 'lineAt(end $i)');
-    expect(_syntaxSnapshot(incremental.line(i)), _syntaxSnapshot(freshSyntax.line(i)),
-        reason: 'syntax mismatch on line $i of ${expected.split('\n')}');
+    expect(
+      _syntaxSnapshot(incremental.line(i)),
+      _syntaxSnapshot(freshSyntax.line(i)),
+      reason: 'syntax mismatch on line $i of ${expected.split('\n')}',
+    );
   }
 }
 
@@ -100,9 +116,14 @@ void main() {
     final vBefore = layout.view(10);
     final vAfter = layout.view(400);
     final insertAt = note.lineStart(20);
-    _applyEdit(note, syntax, layout, Delta()
-      ..retain(insertAt)
-      ..insert('ajout1\najout2\najout3\n'));
+    _applyEdit(
+      note,
+      syntax,
+      layout,
+      Delta()
+        ..retain(insertAt)
+        ..insert('ajout1\najout2\najout3\n'),
+    );
 
     expect(layout.view(10), same(vBefore));
     expect(layout.view(403), same(vAfter));
@@ -150,7 +171,9 @@ void main() {
     expect(layout.view(8), isNot(same(v6)));
   });
 
-  testWidgets('table grids persist on edits outside tables, shift on edits before, and invalidate when touched', (tester) async {
+  testWidgets('table grids persist on edits outside tables, shift on edits before, and invalidate when touched', (
+    tester,
+  ) async {
     final theme = await _theme(tester);
     final lines = <String>[
       'intro 0',
@@ -179,9 +202,14 @@ void main() {
     final grid2 = gridAt(9);
 
     // Edit strictly after both tables: grids persist even after views are forgotten.
-    _applyEdit(note, syntax, layout, Delta()
-      ..retain(note.lineEnd(13))
-      ..insert(' suite'));
+    _applyEdit(
+      note,
+      syntax,
+      layout,
+      Delta()
+        ..retain(note.lineEnd(13))
+        ..insert(' suite'),
+    );
     layout.forget(1000, 1000);
     expect(gridAt(3), same(grid1));
     expect(gridAt(9), same(grid2));
@@ -194,17 +222,27 @@ void main() {
 
     // Edit between table 1 and table 2 (-1 line): table 1 stays at 5, table 2 shifts 11->10.
     final midStart = note.lineStart(9);
-    _applyEdit(note, syntax, layout, Delta()
-      ..retain(midStart)
-      ..delete(note.line(9).length + 1));
+    _applyEdit(
+      note,
+      syntax,
+      layout,
+      Delta()
+        ..retain(midStart)
+        ..delete(note.line(9).length + 1),
+    );
     layout.forget(1000, 1000);
     expect(gridAt(5), same(grid1));
     expect(gridAt(10), same(grid2));
 
     // Edit inside table 1 (make a cell much wider): grid1 invalidates, grid2 persists.
-    _applyEdit(note, syntax, layout, Delta()
-      ..retain(note.lineStart(7) + 2)
-      ..insert('cellule_beaucoup_plus_large'));
+    _applyEdit(
+      note,
+      syntax,
+      layout,
+      Delta()
+        ..retain(note.lineStart(7) + 2)
+        ..insert('cellule_beaucoup_plus_large'),
+    );
     layout.forget(1000, 1000);
     final grid1Updated = gridAt(5);
     expect(grid1Updated, isNot(same(grid1)));
@@ -212,9 +250,14 @@ void main() {
     expect(gridAt(10), same(grid2));
 
     // Extend table 1 by replacing the blank line right below it (line 8) with a new wider row.
-    _applyEdit(note, syntax, layout, Delta()
-      ..retain(note.lineStart(8))
-      ..insert('| x | colonne_deux_tres_tres_longue |'));
+    _applyEdit(
+      note,
+      syntax,
+      layout,
+      Delta()
+        ..retain(note.lineStart(8))
+        ..insert('| x | colonne_deux_tres_tres_longue |'),
+    );
     layout.forget(1000, 1000);
     final grid1Extended = gridAt(5);
     expect(grid1Extended, isNot(same(grid1Updated)));
@@ -225,11 +268,7 @@ void main() {
   testWidgets('chart cache uses bounded LRU eviction, disposes evicted charts, and drops their views', (tester) async {
     final theme = await _theme(tester);
     // 100 distinct charts (0..99), a duplicate of chart 0 at slot 100, and a new chart 100 at slot 101.
-    final blocks = <String>[
-      for (var i = 0; i < 100; i++) _chartBlock(i),
-      _chartBlock(0),
-      _chartBlock(100),
-    ];
+    final blocks = <String>[for (var i = 0; i < 100; i++) _chartBlock(i), _chartBlock(0), _chartBlock(100)];
     final note = NoteText('${blocks.join('\n\n')}\n');
     final syntax = NoteSyntax(note);
     final layout = NoteLayout(note, syntax, theme: theme, scaler: TextScaler.noScaling, preview: true)..width = 600;
@@ -268,9 +307,14 @@ void main() {
     // Add 100 more distinct charts by appending them, evicting slot 2's chart.
     final extra = [for (var i = 200; i < 301; i++) _chartBlock(i)].join('\n\n');
     final appendAt = note.length;
-    _applyEdit(note, syntax, layout, Delta()
-      ..retain(appendAt)
-      ..insert('\n\n$extra'));
+    _applyEdit(
+      note,
+      syntax,
+      layout,
+      Delta()
+        ..retain(appendAt)
+        ..insert('\n\n$extra'),
+    );
     final firstExtraSlot = 102;
     for (var i = 0; i < 101; i++) {
       layout.view(blockLine(firstExtraSlot + i));
@@ -279,8 +323,10 @@ void main() {
     expect(layout.view(slot2End), isNot(same(revealedEnd)));
   });
 
-  test('NoteSyntax.splice matches full re-parse across headings, fences, tables, callouts, quotes, lists, front matter and refs', () {
-    const initial = r'''---
+  test(
+    'NoteSyntax.splice matches full re-parse across headings, fences, tables, callouts, quotes, lists, front matter and refs',
+    () {
+      const initial = r'''---
 title: initial
 ---
 
@@ -317,93 +363,94 @@ type: bar
 
 [r]: https://example.com''';
 
-    var expected = initial;
-    final text = NoteText('$expected\n');
-    final syntax = NoteSyntax(text);
+      var expected = initial;
+      final text = NoteText('$expected\n');
+      final syntax = NoteSyntax(text);
 
-    void edit(int start, int end, String insert) {
-      final delta = Delta()
-        ..retain(start)
-        ..delete(end - start)
-        ..insert(insert);
-      final splice = text.apply(delta);
-      expected = expected.substring(0, start) + insert + expected.substring(end);
-      if (splice != null) syntax.splice(splice);
-      _expectSyntaxParity(text, syntax, expected);
-    }
+      void edit(int start, int end, String insert) {
+        final delta = Delta()
+          ..retain(start)
+          ..delete(end - start)
+          ..insert(insert);
+        final splice = text.apply(delta);
+        expected = expected.substring(0, start) + insert + expected.substring(end);
+        if (splice != null) syntax.splice(splice);
+        _expectSyntaxParity(text, syntax, expected);
+      }
 
-    // 1. Edit heading level and add setext underline.
-    final hPos = expected.indexOf('# Titre 1');
-    edit(hPos, hPos + 1, '###');
-    final pPos = expected.indexOf('Un paragraphe');
-    edit(pPos + 'Un paragraphe avec [lien][r].'.length, pPos + 'Un paragraphe avec [lien][r].'.length, '\n===');
-    // Remove setext underline.
-    final eqPos = expected.indexOf('\n===');
-    edit(eqPos, eqPos + 4, '');
+      // 1. Edit heading level and add setext underline.
+      final hPos = expected.indexOf('# Titre 1');
+      edit(hPos, hPos + 1, '###');
+      final pPos = expected.indexOf('Un paragraphe');
+      edit(pPos + 'Un paragraphe avec [lien][r].'.length, pPos + 'Un paragraphe avec [lien][r].'.length, '\n===');
+      // Remove setext underline.
+      final eqPos = expected.indexOf('\n===');
+      edit(eqPos, eqPos + 4, '');
 
-    // 2. Open an unclosed code fence above the table, then close it.
-    final tablePos = expected.indexOf('| col1');
-    edit(tablePos, tablePos, '```python\ndef f():\n');
-    final afterTable = expected.indexOf('\n\n```dart');
-    edit(afterTable, afterTable, '\n```');
-    // Remove the temporary fence opening and closing.
-    final pyPos = expected.indexOf('```python\ndef f():\n');
-    edit(pyPos, pyPos + '```python\ndef f():\n'.length, '');
-    final closePos = expected.indexOf('\n```\n\n```dart');
-    edit(closePos, closePos + 4, '');
+      // 2. Open an unclosed code fence above the table, then close it.
+      final tablePos = expected.indexOf('| col1');
+      edit(tablePos, tablePos, '```python\ndef f():\n');
+      final afterTable = expected.indexOf('\n\n```dart');
+      edit(afterTable, afterTable, '\n```');
+      // Remove the temporary fence opening and closing.
+      final pyPos = expected.indexOf('```python\ndef f():\n');
+      edit(pyPos, pyPos + '```python\ndef f():\n'.length, '');
+      final closePos = expected.indexOf('\n```\n\n```dart');
+      edit(closePos, closePos + 4, '');
 
-    // 3. Edit table cells, add a row, break delimiter row, restore delimiter row.
-    final rowPos = expected.indexOf('| a | b |');
-    edit(rowPos + '| a | b |'.length, rowPos + '| a | b |'.length, '\n| c | d |');
-    final delimPos = expected.indexOf('| --- | ---: |');
-    edit(delimPos, delimPos + 5, 'texte');
-    edit(delimPos, delimPos + 5, '| ---');
+      // 3. Edit table cells, add a row, break delimiter row, restore delimiter row.
+      final rowPos = expected.indexOf('| a | b |');
+      edit(rowPos + '| a | b |'.length, rowPos + '| a | b |'.length, '\n| c | d |');
+      final delimPos = expected.indexOf('| --- | ---: |');
+      edit(delimPos, delimPos + 5, 'texte');
+      edit(delimPos, delimPos + 5, '| ---');
 
-    // 4. Toggle callout header to regular quote and back.
-    final calloutPos = expected.indexOf('[!warning]');
-    edit(calloutPos, calloutPos + '[!warning]'.length, 'plain');
-    edit(calloutPos, calloutPos + 'plain'.length, '[!tip]');
+      // 4. Toggle callout header to regular quote and back.
+      final calloutPos = expected.indexOf('[!warning]');
+      edit(calloutPos, calloutPos + '[!warning]'.length, 'plain');
+      edit(calloutPos, calloutPos + 'plain'.length, '[!tip]');
 
-    // 5. Edit blockquote and list items.
-    final quotePos = expected.indexOf('> citation simple');
-    edit(quotePos, quotePos, '> > imbriquee\n');
-    final taskPos = expected.indexOf('- [ ] tache');
-    edit(taskPos + 3, taskPos + 4, 'x');
-    edit(taskPos, taskPos, '  - sous-item\n');
+      // 5. Edit blockquote and list items.
+      final quotePos = expected.indexOf('> citation simple');
+      edit(quotePos, quotePos, '> > imbriquee\n');
+      final taskPos = expected.indexOf('- [ ] tache');
+      edit(taskPos + 3, taskPos + 4, 'x');
+      edit(taskPos, taskPos, '  - sous-item\n');
 
-    // 6. Edit reference definition (triggers full inline invalidation) and restore.
-    final defPos = expected.indexOf('[r]: https://example.com');
-    edit(defPos, expected.length, '');
-    edit(expected.length, expected.length, '[r]: https://other.example');
+      // 6. Edit reference definition (triggers full inline invalidation) and restore.
+      final defPos = expected.indexOf('[r]: https://example.com');
+      edit(defPos, expected.length, '');
+      edit(expected.length, expected.length, '[r]: https://other.example');
 
-    // 7. Break front matter by removing closing '---', then re-close it with '...'.
-    final fmClose = expected.indexOf('\n---\n');
-    edit(fmClose + 1, fmClose + 4, 'key: val');
-    edit(fmClose + 1, fmClose + 1 + 'key: val'.length, '...');
+      // 7. Break front matter by removing closing '---', then re-close it with '...'.
+      final fmClose = expected.indexOf('\n---\n');
+      edit(fmClose + 1, fmClose + 4, 'key: val');
+      edit(fmClose + 1, fmClose + 1 + 'key: val'.length, '...');
 
-    // 8. Randomized edits mixing all constructs.
-    final random = Random(42);
-    const snippets = [
-      '## H2\n',
-      '```\n',
-      '```go\n',
-      '| x | y |\n|---|---|\n',
-      '> [!note] T\n> body\n',
-      '> q\n',
-      '- [ ] item\n',
-      '1. num\n',
-      '---\n',
-      '[r]: /new\n',
-      'mot ',
-      '\n',
-    ];
-    for (var step = 0; step < 80; step++) {
-      final start = random.nextInt(expected.length + 1);
-      final maxDel = min(20, expected.length - start);
-      final end = start + random.nextInt(maxDel + 1);
-      final insert = random.nextBool() ? snippets[random.nextInt(snippets.length)] : '';
-      if (start == end && insert.isEmpty) continue;
-      edit(start, end, insert);
-    }
-  });
+      // 8. Randomized edits mixing all constructs.
+      final random = Random(42);
+      const snippets = [
+        '## H2\n',
+        '```\n',
+        '```go\n',
+        '| x | y |\n|---|---|\n',
+        '> [!note] T\n> body\n',
+        '> q\n',
+        '- [ ] item\n',
+        '1. num\n',
+        '---\n',
+        '[r]: /new\n',
+        'mot ',
+        '\n',
+      ];
+      for (var step = 0; step < 80; step++) {
+        final start = random.nextInt(expected.length + 1);
+        final maxDel = min(20, expected.length - start);
+        final end = start + random.nextInt(maxDel + 1);
+        final insert = random.nextBool() ? snippets[random.nextInt(snippets.length)] : '';
+        if (start == end && insert.isEmpty) continue;
+        edit(start, end, insert);
+      }
+    },
+  );
 }

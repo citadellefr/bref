@@ -95,8 +95,8 @@ const _spacing = ['01340002', '11040002', '33003003', '44004004', '00000000', '0
 
 class _Setter {
   _Setter(this.font, this.size, this.text, ui.Color error)
-      : ink = ui.Paint()..color = text.color ?? const ui.Color(0xFF000000),
-        errorInk = ui.Paint()..color = error;
+    : ink = ui.Paint()..color = text.color ?? const ui.Color(0xFF000000),
+      errorInk = ui.Paint()..color = error;
 
   final MathFont font;
   final double size;
@@ -104,7 +104,8 @@ class _Setter {
   ui.Paint ink;
   final ui.Paint errorInk;
 
-  double _em(_Style s) => size * (s.level < 2 ? 1 : (s.level == 2 ? font.scriptPercent : font.scriptScriptPercent) / 100);
+  double _em(_Style s) =>
+      size * (s.level < 2 ? 1 : (s.level == 2 ? font.scriptPercent : font.scriptScriptPercent) / 100);
 
   double _unit(_Style s) => _em(s) / font.unitsPerEm;
 
@@ -115,7 +116,8 @@ class _Setter {
   MathBox row(List<Node> nodes, _Style s) => _join([for (final n in nodes) _node(n, s)], s);
 
   /// The one piece [nodes] are, or their row as an ordinary one.
-  _Item _single(List<Node> nodes, _Style s) => nodes.length == 1 ? _node(nodes.single, s) : _Item(row(nodes, s), Cls.ord);
+  _Item _single(List<Node> nodes, _Style s) =>
+      nodes.length == 1 ? _node(nodes.single, s) : _Item(row(nodes, s), Cls.ord);
 
   /// [items] side by side, with the room their classes ask for.
   MathBox _join(List<_Item> items, _Style s) {
@@ -126,7 +128,13 @@ class _Setter {
       final c = classes[k];
       if (c == null) continue;
       final prev = before < 0 ? null : classes[before];
-      if (c == Cls.bin && (prev == null || prev == Cls.bin || prev == Cls.op || prev == Cls.rel || prev == Cls.open || prev == Cls.punct)) {
+      if (c == Cls.bin &&
+          (prev == null ||
+              prev == Cls.bin ||
+              prev == Cls.op ||
+              prev == Cls.rel ||
+              prev == Cls.open ||
+              prev == Cls.punct)) {
         classes[k] = Cls.ord;
       } else if (prev == Cls.bin && (c == Cls.rel || c == Cls.close || c == Cls.punct)) {
         classes[before] = Cls.ord;
@@ -211,7 +219,10 @@ class _Setter {
         final box = row(n.body, s);
         final pad = 0.34 * _em(s);
         final frame = FrameBox(box.width + 2 * pad, box.height + pad, box.depth + pad, 0.04 * _em(s), ink);
-        return _Item(GroupBox([(box: frame, dx: 0, up: 0), (box: box, dx: pad, up: 0)], frame.width, frame.height, frame.depth), Cls.ord);
+        return _Item(
+          GroupBox([(box: frame, dx: 0, up: 0), (box: box, dx: pad, up: 0)], frame.width, frame.height, frame.depth),
+          Cls.ord,
+        );
       case Not():
         final inner = _node(n.body, s);
         final shape = font.shape(font.glyph(0x338));
@@ -361,11 +372,17 @@ class _Setter {
     final lean = base.cls == Cls.op ? base.italic / 2 : 0.0;
     final children = <Placed>[(box: nucleus, dx: (width - nucleus.width) / 2, up: 0)];
     if (sup != null) {
-      final gap = math.max(_k(MathConstant.upperLimitGapMin, s), _k(MathConstant.upperLimitBaselineRiseMin, s) - sup.depth);
+      final gap = math.max(
+        _k(MathConstant.upperLimitGapMin, s),
+        _k(MathConstant.upperLimitBaselineRiseMin, s) - sup.depth,
+      );
       children.add((box: sup, dx: (width - sup.width) / 2 + lean, up: nucleus.height + gap + sup.depth));
     }
     if (sub != null) {
-      final gap = math.max(_k(MathConstant.lowerLimitGapMin, s), _k(MathConstant.lowerLimitBaselineDropMin, s) - sub.height);
+      final gap = math.max(
+        _k(MathConstant.lowerLimitGapMin, s),
+        _k(MathConstant.lowerLimitBaselineDropMin, s) - sub.height,
+      );
       children.add((box: sub, dx: (width - sub.width) / 2 - lean, up: -(nucleus.depth + gap + sub.height)));
     }
     final box = GroupBox.around(children);
@@ -384,9 +401,15 @@ class _Setter {
     if (n.rule) {
       final t = _k(MathConstant.fractionRuleThickness, s);
       up = _k(display ? MathConstant.fractionNumeratorDisplayStyleShiftUp : MathConstant.fractionNumeratorShiftUp, s);
-      down = _k(display ? MathConstant.fractionDenominatorDisplayStyleShiftDown : MathConstant.fractionDenominatorShiftDown, s);
+      down = _k(
+        display ? MathConstant.fractionDenominatorDisplayStyleShiftDown : MathConstant.fractionDenominatorShiftDown,
+        s,
+      );
       final above = _k(display ? MathConstant.fractionNumDisplayStyleGapMin : MathConstant.fractionNumeratorGapMin, s);
-      final below = _k(display ? MathConstant.fractionDenomDisplayStyleGapMin : MathConstant.fractionDenominatorGapMin, s);
+      final below = _k(
+        display ? MathConstant.fractionDenomDisplayStyleGapMin : MathConstant.fractionDenominatorGapMin,
+        s,
+      );
       up = math.max(up, axis + t / 2 + above + num.depth);
       down = math.max(down, den.height + below + t / 2 - axis);
       children.add((box: RuleBox(width, axis + t / 2, t / 2 - axis, ink), dx: pad, up: 0));
@@ -441,7 +464,12 @@ class _Setter {
   /// The glyph as it is, with where its ink starts and ends.
   _Shape _whole(int glyph, double u) {
     final shape = font.shape(glyph);
-    return (box: GlyphBox(shape, u, font.advance(glyph) * u, ink), left: shape.left * u, right: shape.right * u, glyph: glyph);
+    return (
+      box: GlyphBox(shape, u, font.advance(glyph) * u, ink),
+      left: shape.left * u,
+      right: shape.right * u,
+      glyph: glyph,
+    );
   }
 
   /// The form of [glyph] at least [target] tall, or wide when [horizontal]:
@@ -557,7 +585,11 @@ class _Setter {
     }
     final up = body.height - math.min(body.height, _k(MathConstant.accentBaseHeight, s));
     final children = <Placed>[(box: body, dx: 0, up: 0), (box: shape.box, dx: dx, up: up)];
-    return _Item(GroupBox(children, body.width, math.max(body.height, shape.box.height + up), body.depth), Cls.ord, limits: limits);
+    return _Item(
+      GroupBox(children, body.width, math.max(body.height, shape.box.height + up), body.depth),
+      Cls.ord,
+      limits: limits,
+    );
   }
 
   _Item _line(Line n, _Style s) {
@@ -565,13 +597,22 @@ class _Setter {
     if (n.over) {
       final t = _k(MathConstant.overbarRuleThickness, s);
       final bottom = body.height + _k(MathConstant.overbarVerticalGap, s);
-      final children = <Placed>[(box: body, dx: 0, up: 0), (box: RuleBox(body.width, bottom + t, -bottom, ink), dx: 0, up: 0)];
-      return _Item(GroupBox(children, body.width, bottom + t + _k(MathConstant.overbarExtraAscender, s), body.depth), Cls.ord);
+      final children = <Placed>[
+        (box: body, dx: 0, up: 0),
+        (box: RuleBox(body.width, bottom + t, -bottom, ink), dx: 0, up: 0),
+      ];
+      return _Item(
+        GroupBox(children, body.width, bottom + t + _k(MathConstant.overbarExtraAscender, s), body.depth),
+        Cls.ord,
+      );
     }
     final t = _k(MathConstant.underbarRuleThickness, s);
     final top = body.depth + _k(MathConstant.underbarVerticalGap, s);
     final children = <Placed>[(box: body, dx: 0, up: 0), (box: RuleBox(body.width, -top, top + t, ink), dx: 0, up: 0)];
-    return _Item(GroupBox(children, body.width, body.height, top + t + _k(MathConstant.underbarExtraDescender, s)), Cls.ord);
+    return _Item(
+      GroupBox(children, body.width, body.height, top + t + _k(MathConstant.underbarExtraDescender, s)),
+      Cls.ord,
+    );
   }
 
   _Item _arrow(Arrow n, _Style s) {

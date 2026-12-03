@@ -27,7 +27,13 @@ void main() {
 
   /// An editor between two buttons, as in a form, under a parent that sees
   /// the keys the editor leaves.
-  Future<void> pumpEditor(WidgetTester tester, String text, {BrefHost? host, bool readOnly = false, double scale = 1}) async {
+  Future<void> pumpEditor(
+    WidgetTester tester,
+    String text, {
+    BrefHost? host,
+    bool readOnly = false,
+    double scale = 1,
+  }) async {
     hub = FakeHub(text);
     mine = DocSession(readOnly ? (id) async => _ReadOnly(await hub.connect(id)) : hub.connect)..start();
     theirs = DocSession(hub.connect)..start();
@@ -38,24 +44,30 @@ void main() {
     addTearDown(theirs.dispose);
     addTearDown(before.dispose);
     addTearDown(after.dispose);
-    await tester.pumpWidget(MaterialApp(
-      home: MediaQuery(
-        data: MediaQueryData(textScaler: TextScaler.linear(scale)),
-        child: Scaffold(
-          body: Focus(
-            onKeyEvent: (_, e) {
-              if (e is KeyDownEvent) passed.add(e.logicalKey);
-              return KeyEventResult.ignored;
-            },
-            child: Column(children: [
-              TextButton(focusNode: before, onPressed: () {}, child: const Text('before')),
-              Expanded(child: BrefEditor(session: mine, host: host, autofocus: true)),
-              TextButton(focusNode: after, onPressed: () {}, child: const Text('after')),
-            ]),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: Focus(
+              onKeyEvent: (_, e) {
+                if (e is KeyDownEvent) passed.add(e.logicalKey);
+                return KeyEventResult.ignored;
+              },
+              child: Column(
+                children: [
+                  TextButton(focusNode: before, onPressed: () {}, child: const Text('before')),
+                  Expanded(
+                    child: BrefEditor(session: mine, host: host, autofocus: true),
+                  ),
+                  TextButton(focusNode: after, onPressed: () {}, child: const Text('after')),
+                ],
+              ),
+            ),
           ),
         ),
       ),
-    ));
+    );
     await settle(tester);
     await tester.pump();
   }
@@ -81,18 +93,31 @@ void main() {
   }
 
   group('semantics', () {
-    testWidgets('the editor is a multiline text field holding the note, within the field an app labels', (tester) async {
+    testWidgets('the editor is a multiline text field holding the note, within the field an app labels', (
+      tester,
+    ) async {
       final semantics = tester.ensureSemantics();
       hub = FakeHub('Bonjour');
       mine = DocSession(hub.connect)..start();
       addTearDown(mine.dispose);
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: Semantics(container: true, textField: true, multiline: true, label: 'Message', child: BrefEditor(session: mine)),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Semantics(
+              container: true,
+              textField: true,
+              multiline: true,
+              label: 'Message',
+              child: BrefEditor(session: mine),
+            ),
+          ),
         ),
-      ));
+      );
       await settle(tester);
-      expect(tester.getSemantics(find.bySemanticsLabel('Message')), isSemantics(label: 'Message', isTextField: true, isMultiline: true));
+      expect(
+        tester.getSemantics(find.bySemanticsLabel('Message')),
+        isSemantics(label: 'Message', isTextField: true, isMultiline: true),
+      );
       await finish(tester);
       semantics.dispose();
     });
@@ -101,7 +126,10 @@ void main() {
       final semantics = tester.ensureSemantics();
       await pumpEditor(tester, 'Bonjour\nà tous');
       final field = tester.getSemantics(find.byType(BrefEditor));
-      expect(field, isSemantics(isTextField: true, isMultiline: true, isReadOnly: false, isFocused: true, value: 'Bonjour\nà tous'));
+      expect(
+        field,
+        isSemantics(isTextField: true, isMultiline: true, isReadOnly: false, isFocused: true, value: 'Bonjour\nà tous'),
+      );
       theirs.replace(0, 0, 'Oh, ');
       await settle(tester);
       await tester.pump(const Duration(milliseconds: 100));
@@ -110,7 +138,10 @@ void main() {
 
       await pumpEditor(tester, 'Bonjour', readOnly: true);
       expect(mine.readOnly, isTrue);
-      expect(tester.getSemantics(find.byType(BrefEditor)), isSemantics(isTextField: true, isMultiline: true, isReadOnly: true));
+      expect(
+        tester.getSemantics(find.byType(BrefEditor)),
+        isSemantics(isTextField: true, isMultiline: true, isReadOnly: true),
+      );
       await finish(tester);
       semantics.dispose();
     });
@@ -284,7 +315,10 @@ void main() {
       final spy = _SpyCanvas(Canvas(recorder));
       note(tester).paint(_RecordingPaintingContext(spy), Offset.zero);
       final picture = recorder.endRecording();
-      final rect = [for (final (r, c) in spy.rrects) if (c.toARGB32() == color.toARGB32()) r.outerRect].single;
+      final rect = [
+        for (final (r, c) in spy.rrects)
+          if (c.toARGB32() == color.toARGB32()) r.outerRect,
+      ].single;
       final crop = ui.PictureRecorder();
       Canvas(crop)
         ..translate(-rect.left, -rect.top)

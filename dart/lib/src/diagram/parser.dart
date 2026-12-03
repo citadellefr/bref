@@ -157,8 +157,7 @@ List<String> _splitWhitespace(String s) {
 
 bool _isSpace(int c) => c == 0x20 || c == 0x09;
 
-bool _isIdStart(int c) =>
-    (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || (c >= 0x30 && c <= 0x39) || c == 0x5F;
+bool _isIdStart(int c) => (c >= 0x41 && c <= 0x5A) || (c >= 0x61 && c <= 0x7A) || (c >= 0x30 && c <= 0x39) || c == 0x5F;
 
 bool _isValidId(String s) {
   if (s.isEmpty || s.length > DiagramSpec.maxIdLength) return false;
@@ -257,9 +256,7 @@ FlowchartSpec? _parseFlowchart(
       return true;
     }
 
-    if (stmt == 'subgraph' ||
-        stmt.startsWith('subgraph ') ||
-        stmt.startsWith('subgraph\t')) {
+    if (stmt == 'subgraph' || stmt.startsWith('subgraph ') || stmt.startsWith('subgraph\t')) {
       if (subgraphs.length >= DiagramSpec.maxSubgraphs) return false;
       if (openSubgraphs.length >= DiagramSpec.maxBlockDepth) return false;
       final rest = stmt.length > 8 ? stmt.substring(8).trim() : '';
@@ -300,15 +297,7 @@ FlowchartSpec? _parseFlowchart(
       if (!ensureNode(next.id, next.label, next.shape)) return false;
 
       if (edges.length >= DiagramSpec.maxFlowEdges) return false;
-      edges.add(
-        FlowEdge(
-          from: prevId,
-          to: next.id,
-          style: edge.style,
-          hasArrow: edge.hasArrow,
-          label: edge.label,
-        ),
-      );
+      edges.add(FlowEdge(from: prevId, to: next.id, style: edge.style, hasArrow: edge.hasArrow, label: edge.label));
       prevId = next.id;
     }
     return true;
@@ -333,13 +322,7 @@ FlowchartSpec? _parseFlowchart(
     nodes: [for (final n in nodes) FlowNode(id: n.id, label: n.label, shape: n.shape)],
     edges: edges,
     subgraphs: [
-      for (final sg in subgraphs)
-        FlowSubgraph(
-          id: sg.id,
-          title: sg.title,
-          nodeIds: sg.nodeIds,
-          parentId: sg.parentId,
-        ),
+      for (final sg in subgraphs) FlowSubgraph(id: sg.id, title: sg.title, nodeIds: sg.nodeIds, parentId: sg.parentId),
     ],
   );
 }
@@ -633,8 +616,7 @@ SequenceSpec? _parseSequence(List<String> lines, int startLine) {
   final blockStack = <_BlockBuilder>[];
   var itemCount = 0;
 
-  List<SequenceItem> currentItems() =>
-      blockStack.isEmpty ? rootItems : blockStack.last.branches.last.items;
+  List<SequenceItem> currentItems() => blockStack.isEmpty ? rootItems : blockStack.last.branches.last.items;
 
   bool countItem() {
     itemCount++;
@@ -669,9 +651,7 @@ SequenceSpec? _parseSequence(List<String> lines, int startLine) {
       currentItems().add(
         SequenceBlock(
           kind: completed.kind,
-          branches: [
-            for (final b in completed.branches) SequenceBranch(label: b.label, items: b.items),
-          ],
+          branches: [for (final b in completed.branches) SequenceBranch(label: b.label, items: b.items)],
         ),
       );
       continue;
@@ -702,9 +682,7 @@ SequenceSpec? _parseSequence(List<String> lines, int startLine) {
     final activation = _matchActivation(line);
     if (activation != null) {
       if (!ensureParticipant(activation.id) || !countItem()) return null;
-      currentItems().add(
-        SequenceActivation(participantId: activation.id, activate: activation.activate),
-      );
+      currentItems().add(SequenceActivation(participantId: activation.id, activate: activation.activate));
       continue;
     }
 
@@ -727,10 +705,7 @@ SequenceSpec? _parseSequence(List<String> lines, int startLine) {
   if (blockStack.isNotEmpty || participants.isEmpty) return null;
 
   return SequenceSpec(
-    participants: [
-      for (final p in participants)
-        SequenceParticipant(id: p.id, label: p.label, isActor: p.isActor),
-    ],
+    participants: [for (final p in participants) SequenceParticipant(id: p.id, label: p.label, isActor: p.isActor)],
     items: rootItems,
   );
 }

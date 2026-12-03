@@ -29,12 +29,19 @@ class _Calls implements Canvas {
 
 Future<NoteLayout> _layout(WidgetTester tester, String source, {double width = 600}) async {
   late BrefTheme theme;
-  await tester.pumpWidget(MaterialApp(home: Builder(builder: (context) {
-    theme = BrefTheme.of(context);
-    return const SizedBox();
-  })));
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) {
+          theme = BrefTheme.of(context);
+          return const SizedBox();
+        },
+      ),
+    ),
+  );
   final note = NoteText(source);
-  final layout = NoteLayout(note, NoteSyntax(note), theme: theme, scaler: TextScaler.noScaling, preview: true)..width = width;
+  final layout = NoteLayout(note, NoteSyntax(note), theme: theme, scaler: TextScaler.noScaling, preview: true)
+    ..width = width;
   addTearDown(layout.dispose);
   return layout;
 }
@@ -60,7 +67,11 @@ void main() {
   testWidgets('a block of diagram shows its diagram, its source over it while the caret is in it', (tester) async {
     final session = localNote('début\n\n```mermaid\n$_flow\n```\n\n```diagram\nrien\n```');
     addTearDown(session.dispose);
-    await tester.pumpWidget(MaterialApp(home: Scaffold(body: BrefEditor(session: session, autofocus: true))));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: BrefEditor(session: session, autofocus: true)),
+      ),
+    );
     await tester.pump();
     final layout = tester.widget<NoteViewport>(find.byType(NoteViewport)).layout;
     final shown = layout.view(2);

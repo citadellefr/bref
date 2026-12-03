@@ -119,7 +119,8 @@ flowchart LR
     });
 
     test('parses semicolons, comments, CRLF, hyphenated IDs, cycles and subgraphs', () {
-      const src = 'flowchart TD; web-app[Web] --> api-gw[API]\r\n'
+      const src =
+          'flowchart TD; web-app[Web] --> api-gw[API]\r\n'
           '%% comment line\r\n'
           'subgraph sg1 [Backend Layer]\r\n'
           '  api-gw --> svc[Service] %% trailing comment\r\n'
@@ -422,9 +423,7 @@ sequenceDiagram
       recorder.endRecording().dispose();
     }
 
-    testWidgets('renders flowcharts in all directions, cycles, subgraphs, light/dark and TextScaler', (
-      tester,
-    ) async {
+    testWidgets('renders flowcharts in all directions, cycles, subgraphs, light/dark and TextScaler', (tester) async {
       final themes = await buildThemes(tester);
 
       const flowCases = [
@@ -480,16 +479,11 @@ flowchart TB
         for (final theme in [themes.light, themes.dark]) {
           final figNormal = DiagramFigure(spec, theme);
           final figAgain = DiagramFigure(spec, theme);
-          final figScaled = DiagramFigure(
-            spec,
-            theme,
-            textScaler: const TextScaler.linear(1.5),
-          );
+          final figScaled = DiagramFigure(spec, theme, textScaler: const TextScaler.linear(1.5));
 
           expect(figNormal.size, figAgain.size, reason: 'Layout must be deterministic');
           expect(
-            figScaled.size.width >= figNormal.size.width &&
-                figScaled.size.height >= figNormal.size.height,
+            figScaled.size.width >= figNormal.size.width && figScaled.size.height >= figNormal.size.height,
             isTrue,
             reason: '1.5x TextScaler must grow or preserve diagram size',
           );
@@ -550,18 +544,13 @@ sequenceDiagram
         final spec = DiagramSpec.parse(src)!;
         for (final theme in [themes.light, themes.dark]) {
           final figNormal = DiagramFigure(spec, theme);
-          final figScaled = DiagramFigure(
-            spec,
-            theme,
-            textScaler: const TextScaler.linear(1.5),
-          );
+          final figScaled = DiagramFigure(spec, theme, textScaler: const TextScaler.linear(1.5));
 
           paintAndVerify(figNormal, reason: src);
           paintAndVerify(figScaled, reason: '$src (1.5x)');
 
           expect(
-            figScaled.size.width >= figNormal.size.width &&
-                figScaled.size.height >= figNormal.size.height,
+            figScaled.size.width >= figNormal.size.width && figScaled.size.height >= figNormal.size.height,
             isTrue,
           );
 

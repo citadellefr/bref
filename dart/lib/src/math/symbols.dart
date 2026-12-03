@@ -57,8 +57,14 @@ final Map<String, Symbol> symbols = {
     downharpoonleft ⇃ leftleftarrows ⇇ rightrightarrows ⇉ leftrightarrows ⇆ rightleftarrows ⇄
     Lleftarrow ⇚ Rrightarrow ⇛
   '''),
-  ..._of(Cls.open, 'lbrace { { { lbrack [ langle ⟨ lfloor ⌊ lceil ⌈ lgroup ⟮ llbracket ⟦ lvert | lVert ‖ ulcorner ⌜ llcorner ⌞'),
-  ..._of(Cls.close, 'rbrace } } } rbrack ] rangle ⟩ rfloor ⌋ rceil ⌉ rgroup ⟯ rrbracket ⟧ rvert | rVert ‖ urcorner ⌝ lrcorner ⌟'),
+  ..._of(
+    Cls.open,
+    'lbrace { { { lbrack [ langle ⟨ lfloor ⌊ lceil ⌈ lgroup ⟮ llbracket ⟦ lvert | lVert ‖ ulcorner ⌜ llcorner ⌞',
+  ),
+  ..._of(
+    Cls.close,
+    'rbrace } } } rbrack ] rangle ⟩ rfloor ⌋ rceil ⌉ rgroup ⟯ rrbracket ⟧ rvert | rVert ‖ urcorner ⌝ lrcorner ⌟',
+  ),
   ..._of(Cls.punct, 'colon : ldotp . cdotp ⋅'),
   ..._of(Cls.op, '''
     sum ∑ prod ∏ coprod ∐ bigcup ⋃ bigcap ⋂ bigvee ⋁ bigwedge ⋀ bigoplus ⨁ bigotimes ⨂ bigodot ⨀
@@ -95,45 +101,131 @@ final Map<int, Cls> classes = {
 /// The functions named in upright letters; those of the second list take
 /// their limits under them on a line of their own.
 const functions = {
-  'arccos', 'arcsin', 'arctan', 'arcctg', 'arctg', 'arg', 'ch', 'cos', 'cosec', 'cosh', 'cot', 'cotg', 'coth', 'csc',
-  'ctg', 'cth', 'deg', 'dim', 'exp', 'hom', 'ker', 'lg', 'ln', 'log', 'sec', 'sh', 'sin', 'sinh', 'tan', 'tanh',
-  'tg', 'th',
+  'arccos',
+  'arcsin',
+  'arctan',
+  'arcctg',
+  'arctg',
+  'arg',
+  'ch',
+  'cos',
+  'cosec',
+  'cosh',
+  'cot',
+  'cotg',
+  'coth',
+  'csc',
+  'ctg',
+  'cth',
+  'deg',
+  'dim',
+  'exp',
+  'hom',
+  'ker',
+  'lg',
+  'ln',
+  'log',
+  'sec',
+  'sh',
+  'sin',
+  'sinh',
+  'tan',
+  'tanh',
+  'tg',
+  'th',
 };
 
 const limitFunctions = {
-  'det': 'det', 'gcd': 'gcd', 'inf': 'inf', 'lim': 'lim', 'liminf': 'lim inf', 'limsup': 'lim sup', 'max': 'max',
-  'min': 'min', 'Pr': 'Pr', 'sup': 'sup', 'argmax': 'arg max', 'argmin': 'arg min', 'injlim': 'inj lim',
+  'det': 'det',
+  'gcd': 'gcd',
+  'inf': 'inf',
+  'lim': 'lim',
+  'liminf': 'lim inf',
+  'limsup': 'lim sup',
+  'max': 'max',
+  'min': 'min',
+  'Pr': 'Pr',
+  'sup': 'sup',
+  'argmax': 'arg max',
+  'argmin': 'arg min',
+  'injlim': 'inj lim',
   'projlim': 'proj lim',
 };
 
 /// The accents set over what they take, by command; the wide ones stretch.
 const accents = {
-  'hat': 0x302, 'check': 0x30C, 'tilde': 0x303, 'acute': 0x301, 'grave': 0x300, 'dot': 0x307, 'ddot': 0x308,
-  'dddot': 0x20DB, 'breve': 0x306, 'bar': 0x304, 'vec': 0x20D7, 'mathring': 0x30A,
+  'hat': 0x302,
+  'check': 0x30C,
+  'tilde': 0x303,
+  'acute': 0x301,
+  'grave': 0x300,
+  'dot': 0x307,
+  'ddot': 0x308,
+  'dddot': 0x20DB,
+  'breve': 0x306,
+  'bar': 0x304,
+  'vec': 0x20D7,
+  'mathring': 0x30A,
 };
 
 const wideAccents = {
-  'widehat': 0x302, 'widetilde': 0x303, 'widecheck': 0x30C, 'overrightarrow': 0x20D7, 'overleftarrow': 0x20D6,
-  'overleftrightarrow': 0x20E1, 'overbrace': 0x23DE, 'overparen': 0x23DC, 'overbracket': 0x23B4,
+  'widehat': 0x302,
+  'widetilde': 0x303,
+  'widecheck': 0x30C,
+  'overrightarrow': 0x20D7,
+  'overleftarrow': 0x20D6,
+  'overleftrightarrow': 0x20E1,
+  'overbrace': 0x23DE,
+  'overparen': 0x23DC,
+  'overbracket': 0x23B4,
 };
 
 const underAccents = {
-  'underbrace': 0x23DF, 'underparen': 0x23DD, 'underbracket': 0x23B5, 'underrightarrow': 0x20EF,
+  'underbrace': 0x23DF,
+  'underparen': 0x23DD,
+  'underbracket': 0x23B5,
+  'underrightarrow': 0x20EF,
   'underleftarrow': 0x20EE,
 };
 
 /// The arrows that stretch to what is written over and under them.
 const stretchArrows = {
-  'xrightarrow': 0x2192, 'xleftarrow': 0x2190, 'xleftrightarrow': 0x2194, 'xRightarrow': 0x21D2, 'xLeftarrow': 0x21D0,
-  'xLeftrightarrow': 0x21D4, 'xmapsto': 0x21A6, 'xhookrightarrow': 0x21AA, 'xhookleftarrow': 0x21A9,
-  'xtwoheadrightarrow': 0x21A0, 'xrightharpoonup': 0x21C0, 'xrightleftharpoons': 0x21CC, 'xlongequal': 0x3D,
+  'xrightarrow': 0x2192,
+  'xleftarrow': 0x2190,
+  'xleftrightarrow': 0x2194,
+  'xRightarrow': 0x21D2,
+  'xLeftarrow': 0x21D0,
+  'xLeftrightarrow': 0x21D4,
+  'xmapsto': 0x21A6,
+  'xhookrightarrow': 0x21AA,
+  'xhookleftarrow': 0x21A9,
+  'xtwoheadrightarrow': 0x21A0,
+  'xrightharpoonup': 0x21C0,
+  'xrightleftharpoons': 0x21CC,
+  'xlongequal': 0x3D,
 };
 
 /// What `\not` makes of the relation after it, when the font has it whole.
 const negated = {
-  0x3D: 0x2260, 0x3C: 0x226E, 0x3E: 0x226F, 0x2208: 0x2209, 0x220B: 0x220C, 0x2261: 0x2262, 0x223C: 0x2241,
-  0x2243: 0x2244, 0x2245: 0x2247, 0x2248: 0x2249, 0x2264: 0x2270, 0x2265: 0x2271, 0x2282: 0x2284, 0x2283: 0x2285,
-  0x2286: 0x2288, 0x2287: 0x2289, 0x2223: 0x2224, 0x2225: 0x2226, 0x2203: 0x2204,
+  0x3D: 0x2260,
+  0x3C: 0x226E,
+  0x3E: 0x226F,
+  0x2208: 0x2209,
+  0x220B: 0x220C,
+  0x2261: 0x2262,
+  0x223C: 0x2241,
+  0x2243: 0x2244,
+  0x2245: 0x2247,
+  0x2248: 0x2249,
+  0x2264: 0x2270,
+  0x2265: 0x2271,
+  0x2282: 0x2284,
+  0x2283: 0x2285,
+  0x2286: 0x2288,
+  0x2287: 0x2289,
+  0x2223: 0x2224,
+  0x2225: 0x2226,
+  0x2203: 0x2204,
 };
 
 const _alphabets = <Variant, (int upper, int lower, int digit, int upperGreek, int lowerGreek)>{
@@ -149,10 +241,30 @@ const _alphabets = <Variant, (int upper, int lower, int digit, int upperGreek, i
 
 /// The letters Unicode put elsewhere than in the alphabet they belong to.
 const _moved = {
-  0x1D455: 0x210E, 0x1D49D: 0x212C, 0x1D4A0: 0x2130, 0x1D4A1: 0x2131, 0x1D4A3: 0x210B, 0x1D4A4: 0x2110,
-  0x1D4A7: 0x2112, 0x1D4A8: 0x2133, 0x1D4AD: 0x211B, 0x1D4BA: 0x212F, 0x1D4BC: 0x210A, 0x1D4C4: 0x2134,
-  0x1D506: 0x212D, 0x1D50B: 0x210C, 0x1D50C: 0x2111, 0x1D515: 0x211C, 0x1D51D: 0x2128, 0x1D53A: 0x2102,
-  0x1D53F: 0x210D, 0x1D545: 0x2115, 0x1D547: 0x2119, 0x1D548: 0x211A, 0x1D549: 0x211D, 0x1D551: 0x2124,
+  0x1D455: 0x210E,
+  0x1D49D: 0x212C,
+  0x1D4A0: 0x2130,
+  0x1D4A1: 0x2131,
+  0x1D4A3: 0x210B,
+  0x1D4A4: 0x2110,
+  0x1D4A7: 0x2112,
+  0x1D4A8: 0x2133,
+  0x1D4AD: 0x211B,
+  0x1D4BA: 0x212F,
+  0x1D4BC: 0x210A,
+  0x1D4C4: 0x2134,
+  0x1D506: 0x212D,
+  0x1D50B: 0x210C,
+  0x1D50C: 0x2111,
+  0x1D515: 0x211C,
+  0x1D51D: 0x2128,
+  0x1D53A: 0x2102,
+  0x1D53F: 0x210D,
+  0x1D545: 0x2115,
+  0x1D547: 0x2119,
+  0x1D548: 0x211A,
+  0x1D549: 0x211D,
+  0x1D551: 0x2124,
 };
 
 /// The Greek letters that follow ω in the alphabets of Unicode, in order.

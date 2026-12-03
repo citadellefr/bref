@@ -25,7 +25,8 @@ void main() {
   });
 
   Future<DocSession> open({String? clientId}) async {
-    final s = DocSession(hub.connect, clientId: clientId, drafts: drafts, draftDelay: const Duration(hours: 1))..start();
+    final s = DocSession(hub.connect, clientId: clientId, drafts: drafts, draftDelay: const Duration(hours: 1))
+      ..start();
     await pumpEventQueue();
     await hub.settle();
     return s;

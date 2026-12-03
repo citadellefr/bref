@@ -18,14 +18,14 @@ List<DiffLine> lineDiff(List<String> before, List<String> after) {
     head++;
   }
   var tail = 0;
-  while (tail < before.length - head && tail < after.length - head && before[before.length - 1 - tail] == after[after.length - 1 - tail]) {
+  while (tail < before.length - head &&
+      tail < after.length - head &&
+      before[before.length - 1 - tail] == after[after.length - 1 - tail]) {
     tail++;
   }
   final ea = before.length - tail;
   final eb = after.length - tail;
-  final out = <DiffLine>[
-    for (var i = 0; i < head; i++) (kind: DiffKind.same, text: before[i]),
-  ];
+  final out = <DiffLine>[for (var i = 0; i < head; i++) (kind: DiffKind.same, text: before[i])];
   _middle(before, head, ea, after, head, eb, out);
   for (var i = ea; i < before.length; i++) {
     out.add((kind: DiffKind.same, text: before[i]));
@@ -242,15 +242,17 @@ extension History on DocSession {
     if (tail > 0 && _low(now.codeUnitAt(now.length - tail))) tail--;
     if (head + tail == now.length && head + tail == then.length) return false;
     final by = id.isEmpty ? null : {'by': id};
-    return edit(Edit([
-      Change.text(
-        noteBody,
-        Delta()
-          ..retain(head)
-          ..delete(now.length - head - tail)
-          ..insert(then.substring(head, then.length - tail), by),
-      ),
-    ]));
+    return edit(
+      Edit([
+        Change.text(
+          noteBody,
+          Delta()
+            ..retain(head)
+            ..delete(now.length - head - tail)
+            ..insert(then.substring(head, then.length - tail), by),
+        ),
+      ]),
+    );
   }
 }
 

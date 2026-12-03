@@ -87,8 +87,14 @@ abstract class LineView {
 /// A line of text in a single paragraph, with what [below] shows under it:
 /// the figure of the block it ends.
 class TextView extends LineView {
-  TextView(this.painter, Int32List? toSource, this._ornaments, {required super.preview, this.asked = const [], this.below})
-      : super(toSource: toSource);
+  TextView(
+    this.painter,
+    Int32List? toSource,
+    this._ornaments, {
+    required super.preview,
+    this.asked = const [],
+    this.below,
+  }) : super(toSource: toSource);
 
   final TextPainter painter;
   final List<PendingOrnament> _ornaments;
@@ -120,8 +126,9 @@ class TextView extends LineView {
   int positionAt(Offset local) => painter.getPositionForOffset(local).offset;
 
   @override
-  List<Rect> boxes(int a, int b) =>
-      [for (final box in painter.getBoxesForSelection(TextSelection(baseOffset: a, extentOffset: b))) box.toRect()];
+  List<Rect> boxes(int a, int b) => [
+    for (final box in painter.getBoxesForSelection(TextSelection(baseOffset: a, extentOffset: b))) box.toRect(),
+  ];
 
   @override
   (int, int) boundary(int d) {
@@ -175,16 +182,16 @@ class GridRowView extends LineView {
 
   /// A row that takes no room: the delimiter under the header.
   GridRowView.hidden(this.grid, Int32List toSource)
-      : painters = const [],
-        starts = const [],
-        lengths = const [],
-        height = 0,
-        header = false,
-        border = const Color(0x00000000),
-        fill = const Color(0x00000000),
-        asked = const [],
-        _ornaments = const [],
-        super(preview: true, toSource: toSource);
+    : painters = const [],
+      starts = const [],
+      lengths = const [],
+      height = 0,
+      header = false,
+      border = const Color(0x00000000),
+      fill = const Color(0x00000000),
+      asked = const [],
+      _ornaments = const [],
+      super(preview: true, toSource: toSource);
 
   final TableGrid grid;
   final List<TextPainter> painters;
@@ -208,8 +215,8 @@ class GridRowView extends LineView {
 
   @override
   List<Ornament> get ornaments => [
-        for (var k = 0; k < _ornaments.length; k++) ..._placed(_ornaments[k], painters[k], _origin(k)),
-      ];
+    for (var k = 0; k < _ornaments.length; k++) ..._placed(_ornaments[k], painters[k], _origin(k)),
+  ];
 
   Offset _origin(int cell) => Offset(grid.left(cell) + TableGrid.padding, TableGrid.rowPadding);
 
@@ -305,16 +312,16 @@ abstract class Figure {
 /// room.
 class FigureView extends LineView {
   FigureView(Figure this.figure, this.width, double least, int length)
-      : _scale = figure.size.width > width && width > 0 ? width / figure.size.width : 1,
-        _least = least,
-        super(preview: true, toSource: Int32List.fromList([0, length]));
+    : _scale = figure.size.width > width && width > 0 ? width / figure.size.width : 1,
+      _least = least,
+      super(preview: true, toSource: Int32List.fromList([0, length]));
 
   FigureView.hidden(int length)
-      : figure = null,
-        width = 0,
-        _scale = 1,
-        _least = 0,
-        super(preview: true, toSource: Int32List.fromList([0, length]));
+    : figure = null,
+      width = 0,
+      _scale = 1,
+      _least = 0,
+      super(preview: true, toSource: Int32List.fromList([0, length]));
 
   static const padding = 8.0;
 

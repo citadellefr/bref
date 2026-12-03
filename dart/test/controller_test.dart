@@ -73,30 +73,23 @@ void main() {
     expect(comments.threads.single.messages.single.text, 'Why?');
   });
 
-  test(
-    'passages follow the text, and a deleted passage drops its thread range',
-    () async {
-      await open('Hello wide world');
-      comments.startDraft(const TextRange(start: 6, end: 10));
-      session.startThread(6, 10, 'Why?');
-      await hub.settle();
-      expect(comments.threads.single.ranges, [
-        const TextRange(start: 6, end: 10),
-      ]);
+  test('passages follow the text, and a deleted passage drops its thread range', () async {
+    await open('Hello wide world');
+    comments.startDraft(const TextRange(start: 6, end: 10));
+    session.startThread(6, 10, 'Why?');
+    await hub.settle();
+    expect(comments.threads.single.ranges, [const TextRange(start: 6, end: 10)]);
 
-      session.replaceText('body', 0, 0, 'Oh! ');
-      await hub.settle();
-      expect(comments.threads.single.ranges, [
-        const TextRange(start: 10, end: 14),
-      ]);
-      expect(comments.draft, const TextRange(start: 10, end: 14));
+    session.replaceText('body', 0, 0, 'Oh! ');
+    await hub.settle();
+    expect(comments.threads.single.ranges, [const TextRange(start: 10, end: 14)]);
+    expect(comments.draft, const TextRange(start: 10, end: 14));
 
-      session.replaceText('body', 10, 14, '');
-      await hub.settle();
-      expect(comments.draft!.isCollapsed, isTrue);
-      expect(comments.threads.single.ranges, isEmpty);
-    },
-  );
+    session.replaceText('body', 10, 14, '');
+    await hub.settle();
+    expect(comments.draft!.isCollapsed, isTrue);
+    expect(comments.threads.single.ranges, isEmpty);
+  });
 
   test('a selected thread that disappears is deselected', () async {
     await open('Hello wide world');

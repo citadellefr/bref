@@ -139,7 +139,9 @@ class NoteSyntax {
   /// Whether the first line opens front matter the edit may close: then it
   /// is read again from the first line.
   bool _maybeFrontMatter(LineSplice s) {
-    if (text.line(0).trimRight() != '---' || (_tops.isNotEmpty && _tops.first.node.kind == MdKind.frontMatter)) return false;
+    if (text.line(0).trimRight() != '---' || (_tops.isNotEmpty && _tops.first.node.kind == MdKind.frontMatter)) {
+      return false;
+    }
     for (var i = s.index; i < s.index + s.inserted; i++) {
       final t = text.line(i).trimRight();
       if (t == '---' || t == '...') return true;
@@ -246,9 +248,14 @@ class NoteSyntax {
       t.inlines = true;
     }
     final callout = t.callout;
-    final s = readLine(t.node, line, text.lineStart(i) - text.lineStart(t.line) + t.base,
-        callout: callout, header: callout != null && i == t.line,
-        table: t.node.kind == MdKind.table ? (t.line, t.last) : null);
+    final s = readLine(
+      t.node,
+      line,
+      text.lineStart(i) - text.lineStart(t.line) + t.base,
+      callout: callout,
+      header: callout != null && i == t.line,
+      table: t.node.kind == MdKind.table ? (t.line, t.last) : null,
+    );
     if (!s.block) return s;
     final found = _nodeAt(i);
     final n = found?.node;
@@ -256,7 +263,12 @@ class NoteSyntax {
     final kind = _figureKind(n);
     if (kind == null || n.marks.length < 2 || !identical(n, t.node)) return _colored(s, t, n, found!.shift, i, line);
     final shift = found!.shift;
-    return s.inFigure((first: text.lineAt(n.start + shift), last: text.lineAt(n.end + shift), kind: kind, source: n.literal));
+    return s.inFigure((
+      first: text.lineAt(n.start + shift),
+      last: text.lineAt(n.end + shift),
+      kind: kind,
+      source: n.literal,
+    ));
   }
 
   /// What the block [n] is drawn as, when it is closed and a block of the
@@ -301,7 +313,13 @@ class NoteSyntax {
     });
     final n = found;
     if (n == null) return null;
-    return (start: n.start + shift, end: n.end + shift, dest: n.dest, wiki: n.form == LinkForm.wiki, image: n.kind == MdKind.image);
+    return (
+      start: n.start + shift,
+      end: n.end + shift,
+      dest: n.dest,
+      wiki: n.form == LinkForm.wiki,
+      image: n.kind == MdKind.image,
+    );
   }
 
   /// The lines to show as they are written when [first] to [last] are: the
@@ -325,7 +343,10 @@ class NoteSyntax {
     MdNode? found;
     t.node.walk((n) {
       if (n.end < lo || n.start > hi) return false;
-      if (n.kind == MdKind.codeBlock || n.kind == MdKind.mathBlock || n.kind == MdKind.frontMatter || n.kind == MdKind.heading) {
+      if (n.kind == MdKind.codeBlock ||
+          n.kind == MdKind.mathBlock ||
+          n.kind == MdKind.frontMatter ||
+          n.kind == MdKind.heading) {
         found = n;
       }
       return n.kind != MdKind.paragraph && n.kind != MdKind.heading && n.kind != MdKind.table;

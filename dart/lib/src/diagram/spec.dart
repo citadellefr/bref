@@ -35,11 +35,7 @@ enum FlowEdgeStyle { solid, dotted, thick }
 
 /// A node in a flowchart diagram.
 class FlowNode {
-  const FlowNode({
-    required this.id,
-    required this.label,
-    required this.shape,
-  });
+  const FlowNode({required this.id, required this.label, required this.shape});
 
   final String id;
   final String label;
@@ -48,13 +44,7 @@ class FlowNode {
 
 /// A directed or undirected edge between two flowchart nodes.
 class FlowEdge {
-  const FlowEdge({
-    required this.from,
-    required this.to,
-    required this.style,
-    required this.hasArrow,
-    this.label = '',
-  });
+  const FlowEdge({required this.from, required this.to, required this.style, required this.hasArrow, this.label = ''});
 
   final String from;
   final String to;
@@ -65,12 +55,7 @@ class FlowEdge {
 
 /// A grouping box (`subgraph ... end`) in a flowchart diagram.
 class FlowSubgraph {
-  const FlowSubgraph({
-    required this.id,
-    required this.title,
-    required this.nodeIds,
-    this.parentId,
-  });
+  const FlowSubgraph({required this.id, required this.title, required this.nodeIds, this.parentId});
 
   final String id;
   final String title;
@@ -80,12 +65,7 @@ class FlowSubgraph {
 
 /// Parsed specification of a Mermaid `flowchart` / `graph`.
 class FlowchartSpec extends DiagramSpec {
-  const FlowchartSpec({
-    required this.direction,
-    required this.nodes,
-    required this.edges,
-    required this.subgraphs,
-  });
+  const FlowchartSpec({required this.direction, required this.nodes, required this.edges, required this.subgraphs});
 
   final FlowDirection direction;
   final List<FlowNode> nodes;
@@ -95,11 +75,7 @@ class FlowchartSpec extends DiagramSpec {
 
 /// A participant or actor in a `sequenceDiagram`.
 class SequenceParticipant {
-  const SequenceParticipant({
-    required this.id,
-    required this.label,
-    this.isActor = false,
-  });
+  const SequenceParticipant({required this.id, required this.label, this.isActor = false});
 
   final String id;
   final String label;
@@ -143,11 +119,7 @@ class SequenceMessage extends SequenceItem {
 
 /// A note attached to one or two participants.
 class SequenceNote extends SequenceItem {
-  const SequenceNote({
-    required this.position,
-    required this.participants,
-    required this.text,
-  });
+  const SequenceNote({required this.position, required this.participants, required this.text});
 
   final SequenceNotePosition position;
   final List<String> participants;
@@ -156,10 +128,7 @@ class SequenceNote extends SequenceItem {
 
 /// Explicit `activate` or `deactivate` directive on a participant lifeline.
 class SequenceActivation extends SequenceItem {
-  const SequenceActivation({
-    required this.participantId,
-    required this.activate,
-  });
+  const SequenceActivation({required this.participantId, required this.activate});
 
   final String participantId;
   final bool activate;
@@ -167,10 +136,7 @@ class SequenceActivation extends SequenceItem {
 
 /// One branch of a [SequenceBlock] (`alt`/`else`, `opt`, or `loop`).
 class SequenceBranch {
-  const SequenceBranch({
-    required this.label,
-    required this.items,
-  });
+  const SequenceBranch({required this.label, required this.items});
 
   final String label;
   final List<SequenceItem> items;
@@ -178,10 +144,7 @@ class SequenceBranch {
 
 /// A control frame (`alt`/`else`/`end`, `opt`/`end`, `loop`/`end`).
 class SequenceBlock extends SequenceItem {
-  const SequenceBlock({
-    required this.kind,
-    required this.branches,
-  });
+  const SequenceBlock({required this.kind, required this.branches});
 
   final SequenceBlockKind kind;
   final List<SequenceBranch> branches;
@@ -189,10 +152,7 @@ class SequenceBlock extends SequenceItem {
 
 /// Parsed specification of a Mermaid `sequenceDiagram`.
 class SequenceSpec extends DiagramSpec {
-  const SequenceSpec({
-    required this.participants,
-    required this.items,
-  });
+  const SequenceSpec({required this.participants, required this.items});
 
   final List<SequenceParticipant> participants;
   final List<SequenceItem> items;

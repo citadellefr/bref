@@ -229,7 +229,9 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   void _makeCache() {
     _cache?.dispose();
     final host = widget.host;
-    _cache = host == null ? null : HostCache(host, onChanged: (dest) => _layout?.answered(dest), onFrame: _marks.changed);
+    _cache = host == null
+        ? null
+        : HostCache(host, onChanged: (dest) => _layout?.answered(dest), onFrame: _marks.changed);
     _cache?.configuration = createLocalImageConfiguration(context);
   }
 
@@ -376,7 +378,9 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       }
       windowStart = delta.transformPosition(windowStart, thisFirst: !_local);
       windowEnd = delta.transformPosition(windowEnd, thisFirst: _local);
-      if (mention != null) mention = (trigger: mention.trigger, start: delta.transformPosition(mention.start, thisFirst: true));
+      if (mention != null) {
+        mention = (trigger: mention.trigger, start: delta.transformPosition(mention.start, thisFirst: true));
+      }
       if (asking != null) asking.end = delta.transformPosition(asking.end, thisFirst: false);
       for (final u in _uploads) {
         u.at = delta.transformPosition(u.at, thisFirst: true);
@@ -443,7 +447,11 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
         }
       }
       if (comments.draft case final d?) {
-        passages.add((from: math.min(d.start, length), to: math.min(d.end, length), color: Colors.amber.withValues(alpha: 0.5)));
+        passages.add((
+          from: math.min(d.start, length),
+          to: math.min(d.end, length),
+          color: Colors.amber.withValues(alpha: 0.5),
+        ));
       }
     } else {
       _authorship = null;
@@ -512,15 +520,17 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
   bool _edit(int start, int end, String text) {
     _local = true;
     try {
-      return _session.edit(Edit([
-        Change.text(
-          noteBody,
-          Delta()
-            ..retain(start)
-            ..delete(end - start)
-            ..insert(text, _by),
-        ),
-      ]));
+      return _session.edit(
+        Edit([
+          Change.text(
+            noteBody,
+            Delta()
+              ..retain(start)
+              ..delete(end - start)
+              ..insert(text, _by),
+          ),
+        ]),
+      );
     } finally {
       _local = false;
     }
@@ -601,7 +611,8 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     _pasteText(text);
   }
 
-  void _pasteText(String text) => _replace(_marks.start, _marks.end, text.replaceAll('\r\n', '\n').replaceAll('\r', '\n'));
+  void _pasteText(String text) =>
+      _replace(_marks.start, _marks.end, text.replaceAll('\r\n', '\n').replaceAll('\r', '\n'));
 
   bool _pasted(String text) {
     if (!_editable || !_focus.hasFocus) return false;
@@ -821,8 +832,16 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       Placement.inline => ('', ''),
       Placement.line => (alone ? '' : '\n', ''),
       Placement.apart => (
-        !alone ? '\n\n' : blank(line - 1) ? '' : '\n',
-        !last ? '\n\n' : blank(line + 1) ? '' : '\n',
+        !alone
+            ? '\n\n'
+            : blank(line - 1)
+            ? ''
+            : '\n',
+        !last
+            ? '\n\n'
+            : blank(line + 1)
+            ? ''
+            : '\n',
       ),
     };
     final before = lead + block.before;
@@ -856,12 +875,13 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     final asking = _asking = _Asking(end);
     _found = const [];
     try {
-      asking.answer =
-          command.answer!(
+      asking.answer = command
+          .answer!(
             _question(mention.start, command),
             before: _text.substring(0, mention.start),
             after: _text.substring(end, _text.length),
-          ).listen(
+          )
+          .listen(
             (said) => said.done ? _answered(said.text) : setState(() => asking.steps.add(said.text)),
             onError: (Object _) => _stopAsking(),
             onDone: _stopAsking,
@@ -1227,16 +1247,22 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
           _moveTo(_vertical(s.extent, down: down), extend: shift, keepGoal: true);
         }
       case LogicalKeyboardKey.pageUp || LogicalKeyboardKey.pageDown:
-        _moveTo(_vertical(s.extent, down: e.logicalKey == LogicalKeyboardKey.pageDown, page: true), extend: shift, keepGoal: true);
+        _moveTo(
+          _vertical(s.extent, down: e.logicalKey == LogicalKeyboardKey.pageDown, page: true),
+          extend: shift,
+          keepGoal: true,
+        );
       case LogicalKeyboardKey.home:
         _moveTo(command ? 0 : _layout!.rowAt(s.extent).$1, extend: shift);
       case LogicalKeyboardKey.end:
         _moveTo(command ? _text.length : _layout!.rowAt(s.extent).$2, extend: shift);
       case LogicalKeyboardKey.backspace:
         if (!_editable) return KeyEventResult.ignored;
-        _deleteTo(command && _apple
-            ? _layout!.rowAt(s.extent).$1
-            : (word ? previousWord(_text, s.extent) : previousCharacter(_text, s.extent)));
+        _deleteTo(
+          command && _apple
+              ? _layout!.rowAt(s.extent).$1
+              : (word ? previousWord(_text, s.extent) : previousCharacter(_text, s.extent)),
+        );
       case LogicalKeyboardKey.delete:
         if (!_editable) return KeyEventResult.ignored;
         _deleteTo(word ? nextWord(_text, s.extent) : nextCharacter(_text, s.extent));
@@ -1388,7 +1414,9 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     return TextEditingValue(
       text: _text.substring(start, end),
       selection: TextSelection(baseOffset: local(s.base), extentOffset: local(s.extent)),
-      composing: s.composing.isValid ? TextRange(start: local(s.composing.start), end: local(s.composing.end)) : TextRange.empty,
+      composing: s.composing.isValid
+          ? TextRange(start: local(s.composing.start), end: local(s.composing.end))
+          : TextRange.empty,
     );
   }
 
@@ -1436,7 +1464,8 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
             ? TextRange(start: docAt(composing.start), end: docAt(composing.end))
             : TextRange.empty;
         final selection = delta.selection;
-        final sameSelection = oldPlatform != null &&
+        final sameSelection =
+            oldPlatform != null &&
             selection.baseOffset == oldPlatform.selection.baseOffset &&
             selection.extentOffset == oldPlatform.selection.extentOffset;
         if (selection.isValid && !(delta is TextEditingDeltaNonTextUpdate && truncated && sameSelection)) {
@@ -1580,7 +1609,8 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     }
     if (e.buttons != kPrimaryMouseButton) return;
     final last = _lastClick;
-    final again = last != null && e.timeStamp - last < kDoubleTapTimeout && (e.position - _lastClickAt).distance < kDoubleTapSlop;
+    final again =
+        last != null && e.timeStamp - last < kDoubleTapTimeout && (e.position - _lastClickAt).distance < kDoubleTapSlop;
     _clicks = again ? _clicks % 3 + 1 : 1;
     _lastClick = e.timeStamp;
     _lastClickAt = e.position;
@@ -1631,7 +1661,10 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
     } else if (at < unit.$1) {
       _select(unit.$2, extent: _clicks == 2 ? wordAt(_text, at).$1 : _text.lineStart(_text.lineAt(at)));
     } else {
-      _select(unit.$1, extent: _clicks == 2 ? wordAt(_text, at).$2 : math.min(_text.lineEnd(_text.lineAt(at)) + 1, _text.length));
+      _select(
+        unit.$1,
+        extent: _clicks == 2 ? wordAt(_text, at).$2 : math.min(_text.lineEnd(_text.lineAt(at)) + 1, _text.length),
+      );
     }
   }
 
@@ -1689,7 +1722,10 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
       final top = render.localToGlobal(render.caretRect(s.start).topLeft);
       final bottom = render.localToGlobal(render.caretRect(s.end).bottomLeft);
       final x = (top.dx + bottom.dx) / 2;
-      anchors = TextSelectionToolbarAnchors(primaryAnchor: Offset(x, top.dy), secondaryAnchor: Offset(x, bottom.dy + 32));
+      anchors = TextSelectionToolbarAnchors(
+        primaryAnchor: Offset(x, top.dy),
+        secondaryAnchor: Offset(x, bottom.dy + 32),
+      );
     }
     _menu.show(
       context: context,
@@ -1763,7 +1799,13 @@ class BrefEditorState extends State<BrefEditor> implements DeltaTextInputClient 
                       onLongPressStart: _longPress,
                       onLongPressMoveUpdate: _longPressMove,
                       onLongPressEnd: _longPressEnd,
-                      child: NoteViewport(key: _viewport, offset: offset, layout: layout, marks: _marks, padding: padding),
+                      child: NoteViewport(
+                        key: _viewport,
+                        offset: offset,
+                        layout: layout,
+                        marks: _marks,
+                        padding: padding,
+                      ),
                     ),
                   ),
                 ),
