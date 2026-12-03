@@ -710,3 +710,74 @@ func TestAuthorsDefensiveNilBody(t *testing.T) {
 		t.Fatalf("authors(nil Text) = %q, %v", text, rs)
 	}
 }
+
+func TestOnSaveDeliversTheAuthorsFrozenAtEncode(t *testing.T) {
+	var saves [][]string
+	opt := Options{OnSave: func(_ string, _ []byte, authors []string) { saves = append(saves, authors) }}
+	doc, f, err := Format(opt)("n.md", []byte("Hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow := f.(trame.Follower)
+	edit := func(at int, text, id string) {
+		e := ot.Edit{{Op: ot.OpTxt, ID: Body, Text: ot.Delta{{Retain: at}, {Insert: text}}}}
+		if err := doc.Apply(e); err != nil {
+			t.Fatal(err)
+		}
+		follow.Follow(doc, e, nil, trame.Peer{ID: id})
+	}
+	save := func(clone *ot.Tree, data []byte) { f.(trame.SavedFile).Saved(clone, data) }
+
+	edit(5, "!", "1")
+	clone := doc.Clone()
+	data, err := f.Encode(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit(6, "?", "2")
+	save(clone, data)
+	if want := [][]string{{"1"}}; !slices.EqualFunc(saves, want, slices.Equal) {
+		t.Fatalf("authors = %v, want %v", saves, want)
+	}
+
+	clone = doc.Clone()
+	if data, err = f.Encode(clone); err != nil {
+		t.Fatal(err)
+	}
+	save(clone, data)
+	if want := [][]string{{"1"}, {"2"}}; !slices.EqualFunc(saves, want, slices.Equal) {
+		t.Fatalf("authors = %v, want %v", saves, want)
+	}
+}
+
+func TestOnSaveJoinsTheAuthorsOfAFailedSave(t *testing.T) {
+	var saves [][]string
+	opt := Options{OnSave: func(_ string, _ []byte, authors []string) { saves = append(saves, authors) }}
+	doc, f, err := Format(opt)("n.md", []byte("Hello"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	follow := f.(trame.Follower)
+	edit := func(at int, text, id string) {
+		e := ot.Edit{{Op: ot.OpTxt, ID: Body, Text: ot.Delta{{Retain: at}, {Insert: text}}}}
+		if err := doc.Apply(e); err != nil {
+			t.Fatal(err)
+		}
+		follow.Follow(doc, e, nil, trame.Peer{ID: id})
+	}
+
+	edit(5, "!", "1")
+	if _, err := f.Encode(doc.Clone()); err != nil {
+		t.Fatal(err)
+	}
+	edit(6, "?", "2")
+	clone := doc.Clone()
+	data, err := f.Encode(clone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.(trame.SavedFile).Saved(clone, data)
+	if want := [][]string{{"1", "2"}}; !slices.EqualFunc(saves, want, slices.Equal) {
+		t.Fatalf("authors = %v, want %v", saves, want)
+	}
+}

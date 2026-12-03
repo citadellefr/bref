@@ -97,6 +97,9 @@ type note struct {
 	mu sync.Mutex
 	// editors are those who edited since the note was last saved.
 	editors map[string]bool
+	// saving are those whose edits the save under way holds: Encode froze
+	// them, Saved delivers them.
+	saving map[string]bool
 	// links counts those of the note when it was last saved, by
 	// destination.
 	links     map[linkKey]int
@@ -232,6 +235,15 @@ func bodyChanged(e ot.Edit) bool {
 }
 
 func (n *note) Encode(doc *ot.Tree) ([]byte, error) {
+	if n.onSave != nil {
+		n.mu.Lock()
+		if n.saving == nil {
+			n.saving = map[string]bool{}
+		}
+		maps.Copy(n.saving, n.editors)
+		n.editors = nil
+		n.mu.Unlock()
+	}
 	return n.File.Encode(doc)
 }
 
@@ -243,8 +255,8 @@ func (n *note) Saved(doc *ot.Tree, data []byte) {
 	}
 	if n.onSave != nil {
 		n.mu.Lock()
-		editors := slices.Sorted(maps.Keys(n.editors))
-		n.editors = nil
+		editors := slices.Sorted(maps.Keys(n.saving))
+		n.saving = nil
 		n.mu.Unlock()
 		n.onSave(n.key, data, editors)
 	}
