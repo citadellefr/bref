@@ -114,7 +114,15 @@ void main() {
     expect(_drawn(again), isTrue);
 
     layout.width = 500;
-    expect(_drawn(again), isFalse);
+    expect(_drawn(again), isTrue);
+    expect(_drawn(layout.view(0)), isTrue);
+  });
+
+  testWidgets('a width change keeps the diagrams already laid out', (tester) async {
+    final layout = await _layout(tester, '```mermaid\nflowchart TD\n  A --> B\n```\n');
+    final before = layout.view(0) as FigureView;
+    layout.width = 300;
+    expect(_drawn(before), isTrue);
     expect(_drawn(layout.view(0)), isTrue);
   });
 

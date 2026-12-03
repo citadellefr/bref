@@ -189,7 +189,7 @@ class NoteLayout extends ChangeNotifier {
     if (value == _width) return;
     _width = value;
     _reset();
-    _clearFigures();
+    _clearCharts();
   }
 
   void _restyle() {
@@ -486,11 +486,18 @@ class NoteLayout extends ChangeNotifier {
   }
 
   void _clearFigures() {
-    for (final f in [..._charts.values, ..._diagrams.values]) {
+    _clearCharts();
+    for (final f in _diagrams.values) {
+      f?.dispose();
+    }
+    _diagrams.clear();
+  }
+
+  void _clearCharts() {
+    for (final f in _charts.values) {
       f?.dispose();
     }
     _charts.clear();
-    _diagrams.clear();
   }
 
   void _dropFigure(Figure drawn) {

@@ -79,7 +79,6 @@ class DiagramFigure extends Figure {
     required double scale,
     required double maxWidth,
     FontWeight fontWeight = FontWeight.normal,
-    Color? color,
     int maxLines = 1,
     TextAlign align = TextAlign.center,
   }) {
@@ -88,7 +87,7 @@ class DiagramFigure extends Figure {
       fontSize: baseFontSize * scale,
       fontWeight: fontWeight,
       height: 1.25,
-      color: color ?? _fg,
+      color: _fg,
     );
     final tp = TextPainter(
       text: TextSpan(text: text, style: style),
