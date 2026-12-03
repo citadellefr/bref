@@ -24,7 +24,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 
 ### bref.go
 - **m4** (à_revérifier) Dans trame, room.flush appelle File.Encode(doc.Clone()) hors r.mu (sous saveMu), en concurrence avec Follow, puis Saved(doc, data) : dans bref.go report, un simple drapeau bodyDirty remis à false peut manquer un édit appliqué entre Clone() et Encode() s'il n'est pas couplé à une empreinte du contenu encodé (bodyHash = maphash.Bytes(hashSeed, data)). — _ag2, t2_
-- **m43** (à_revérifier) Dans trame room.flush, r.mu est relâché entre le clonage du document et Encode/Store.Save/Saved : des éditions (et donc des appels à (*note).Check de bref) peuvent survenir pendant la sauvegarde. Tout état « depuis la dernière sauvegarde » (auteurs, liens) doit être figé à Encode et livré à Saved, jamais lu en direct dans Saved. — _orchestra_
+- **m43** (à_revérifier) (dormante : jamais utile, 0/8) Dans trame room.flush, r.mu est relâché entre le clonage du document et Encode/Store.Save/Saved : des éditions (et donc des appels à (*note).Check de bref) peuvent survenir pendant la sauvegarde. Tout état « depuis la dernière sauvegarde » (auteurs, liens) doit être figé à Encode et livré à Saved, jamais lu en direct dans Saved. — _orchestra_
 
 ### dart/lib/src/editor.dart
 - **m9** (à_revérifier) Dans CommentsPane._sendReply (comments_pane.dart:124), ne vider _reply que si _opened == thread.id après session.reply() : BrefComments.selected peut changer de façon synchrone pendant l'appel, car tout édit de texte de noteBody non émis par l'éditeur passe par BrefEditor._sessionChanged → _select → _openThreadAt ; les édits d'attributs ou de fils seuls ne sélectionnent plus rien. — _ag5, t5_
