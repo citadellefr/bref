@@ -10,11 +10,14 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 ### dart/lib/src/editor.dart
 - **m13** (à_revérifier) BrefEditor distingue ses propres édits (_local autour de _edit/_replaceAll), les édits distants (flux synchrone _session.authored -> _remoteEdit) et les édits locaux externes (session.undo/redo/restoreText résolus dans _sessionChanged via _pending) ; _pending n'est posé que si le texte de noteBody a effectivement changé (splice != null), évitant tout _select intempestif sur les édits d'attributs seuls ou de fils de commentaires. — _ag6, t6_
 
+### dart/lib/src/layout.dart
+- **m31** bref/dart layout.dart : les figures en cache par source (charts, diagrammes) passent par NoteLayout._cached(map, source, make) (LRU borné _maxFigures=100, dispose + _dropFigure des vues), vidées par _clearFigures ; une nouvelle sorte de figure ajoute sa map, son wrapper Figure (dispose no-op, la cache possède la figure) et un cas dans _usesFigure. — _ag1, t14_
+
 ### dart/lib/src/syntax.dart
 - **m28** bref/dart : dans LineSyntax, les swaps (start/end) sont relatifs au début de la ligne. Pour trouver la case d'une tâche d'une ligne en tenant compte des blocs de code, filtrer `_syntax.line(i).swaps` sur SwapKind.box/doneBox : la position dans le document est text.lineStart(i) + swap.start. — _ag1, t13_
 
 ### dart/test/a11y_editor_test.dart
-- **m23** bref/dart tests : pour simuler une session en lecture seule avec FakeHub (trame/testing), envelopper le DocTransport de hub.connect et ajouter 'ro': true au message 'hello' (voir _ReadOnly dans dart/test/a11y_editor_test.dart). — _ag1, t11_
+- **m23** (à_revérifier) bref/dart tests : pour simuler une session en lecture seule avec FakeHub (trame/testing), envelopper le DocTransport de hub.connect et ajouter 'ro': true au message 'hello' (voir _ReadOnly dans dart/test/a11y_editor_test.dart). — _ag1, t11_
 - **m27** bref/dart tests : pour vérifier la couleur d'un texte peint par TextPainter sur un canvas espion, transmettre drawParagraph au canvas réel, recadrer la Picture (translate + drawPicture), puis toImageSync et `await tester.runAsync(image.toByteData)`. La police de test (FlutterTest) peint des glyphes pleins, donc la couleur exacte de l'encre apparaît dans les pixels. — _ag1, t13_
 
 ## piège
@@ -27,11 +30,17 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 
 ### dart/lib/src/editor.dart
 - **m9** (à_revérifier) Dans BrefEditor._changed (editor.dart:342), tout Edit non émis par l'éditeur (y compris session.reply qui ne touche pas noteBody) appelle _select -> _openThreadAt(_marks.extent), ce qui peut changer BrefComments.selected de façon synchrone pendant session.reply() ; dans CommentsPane._sendReply, ne vider _reply que si _opened == thread.id après session.reply(). — _ag5, t5_
-- **m19** (à_revérifier) (dormante : jamais utile, 0/8) Dans trame, Node.text (`_flow?.delta`) matérialise tout le Delta du Flow à chaque accès après un édit ; côté éditeur, maintenir les runs d'attributs (`by`) incrémentalement depuis les Deltas de `session.changes` évite de reconstruire un Delta de 1 Mo à chaque frappe (attention : `Op.retain(n, {'by': ''})` supprime l'attribut `by`). — _ag2, t8_
-- **m22** bref/dart : flutter/material.dart n'exporte pas SemanticsBinding ; il faut importer package:flutter/semantics.dart (à placer après material.dart pour la règle directives_ordering). — _ag1, t11_
+- **m19** (à_revérifier) (dormante : jamais utile, 0/8) Dans trame, Node.text (`_flow?.delta`) matérialise tout le Delta du Flow à chaque accès après un édit : BrefEditor maintient donc les runs d'auteur (`by`, `_runs` dans editor.dart) incrémentalement depuis les Deltas de `session.changes` au lieu de relire le Delta d'1 Mo à chaque frappe (attention : `Op.retain(n, {'by': ''})` supprime l'attribut `by`). De même RenderNote.paint (render.dart) n'interroge qu'un index des passages (triés par `from`, arbre de segments `_treeMaxTo`) sur la plage visible. — _ag2, t8_
+- **m22** (à_revérifier) bref/dart : flutter/material.dart n'exporte pas SemanticsBinding ; il faut importer package:flutter/semantics.dart (à placer après material.dart pour la règle directives_ordering). — _ag1, t11_
 
 ### dart/lib/src/note_syntax.dart
 - **m17** Dans NoteSyntax.splice, lorsque delta != 0, les entrées déjà cachées dans _lines pour les blocs table (TableLine.first/last) et figure top-level (FigureLine.first/last) situés après le splice doivent être invalidées (_lines.fillRange(t.line, t.last + 1, null)), sinon syntax.line(i) renvoie des indices de lignes périmés. — _ag1, t7_
+
+### dart/test/
+- **m30** Dans les sessions claude, le hook test-guard refuse `flutter test` lancé sans chemin (ex. `flutter test -r failures-only`) ; pour la suite Dart complète, passer le dossier explicitement : `flutter test test -r failures-only` (depuis dart/, après `. /data/tmp/app-env.sh; export TMPDIR=/data/tmp`). — _orchestra_
+
+### dart/test/diagram_editor_test.dart
+- **m32** bref/dart tests : pour vérifier qu'une Figure est disposée sans hook de test, peindre la LineView sur un faux Canvas (implements Canvas + noSuchMethod qui note les appels) : une DiagramFigure disposée ne fait plus aucun draw*. — _ag1, t14_
 
 ### meta.go
 - **m8** Dans trame/ot, appeler ot.KeyBetween(last, "") en boucle pour créer des centaines de nœuds frères fait croître la longueur de clé au-delà de ot.maxName (64 octets) ; utiliser ot.Keys(n) pour répartir uniformément n clés courtes lors du chargement en masse. — _ag1, t1_
@@ -43,7 +52,28 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m5** Dans `bref.go`, `n.editors[by.ID]` est enregistré dans `Follow` (et jamais dans `Check`) afin que seuls les édits acceptés et appliqués par `trame` soient attribués dans `OnSave`, y compris ceux hors `Body` ou sans édit dérivé (`more`) ; `Follow` évite aussi `ot.Compose` hors `Body` ou lorsqu'il n'y a qu'un seul changement texte sur `Body`. — _a4, t2_
 
 ### dart/lib/bref.dart
-- **m12** Rétrocompatibilité stricte bref 1.0 (côté Dart / app) : ne jamais renommer, modifier ou supprimer les 62 membres existants de `BrefStrings` (tout ajout doit avoir une valeur par défaut), garder `BrefEditor` compatible avec un enrobage externe `Semantics(container: true, textField: true, multiline: true, label: 'Message')`, et marquer `figure: true` tout nouveau bloc graphique dans `blocks()`. — _orchestra_
+- **m12** Rétrocompatibilité stricte bref 1.0 (côté Dart / app) : ne jamais renommer, modifier ou supprimer un membre existant de `BrefStrings` (tout ajout doit avoir une valeur par défaut), garder `BrefEditor` compatible avec un enrobage externe `Semantics(container: true, textField: true, multiline: true, label: 'Message')`, et marquer `figure: true` tout nouveau bloc graphique dans `blocks()`. — _orchestra_
+
+### dart/lib/src/controller.dart
+- **m11** controller.dart : BrefComments._touchesMark demande un rescan des fils (_scan) pour tout Op à attributs qui n'est pas un insert, et pour tout insert portant un attribut `c.<id>`, afin qu'un undo qui restaure un passage supprimé ré-attache son fil. — _a4, t5_
+
+### dart/lib/src/editing.dart
+- **m7** editing.dart : navigation et sélection par mot sur des points de code UTF-16 entiers, sans jamais couper une paire de surrogates. host_cache.dart : HostCache borne ses caches en LRU (maxPictures = 100 images, maxLabels = 500 libellés). math/ : les boîtes TextBox libèrent leur Paragraph par dispose() (idempotent), à propager à tout nouveau conteneur de boîtes. — _a4, t4_
+
+### dart/lib/src/editor.dart
+- **m25** (à_revérifier) BrefEditor (dart/lib/src/editor.dart) est enveloppé dans un Semantics(textField, multiline, readOnly: !_editable, onTap: focus) sans label (l'hôte peut l'enrober, cf. m12), dont value n'expose le texte de la note que quand les sémantiques sont actives. Sortie clavier sans piège Tab : Ctrl+Tab / Ctrl+Maj+Tab → nextFocus/previousFocus ; Échap arme _leaving (le Tab suivant sort), désarmé par toute autre touche, _focusChanged et _pointerDown. Ctrl/Cmd+Entrée (_activate) ouvre le lien sous le curseur ou coche la tâche de la ligne, trouvée via _syntax.line(line).swaps (donc jamais dans un bloc de code) ; NoteLayout.taskAt donne la cible tactile (44 px). — _a4, t11_
+
+### dart/lib/src/layout.dart
+- **m18** (à_revérifier) layout.dart : NoteLayout suit dans `_built` les vues réellement construites (ajout dans view(), retrait dans splice, forget, answered, _dropFormula, _dropChart, dispose), si bien que forget/answered/_dropFormula coûtent O(vues construites) ; toute nouvelle voie qui crée ou libère une vue doit tenir `_built` à jour. Les ChartFigure sont en cache LRU borné (_maxCharts = 100). — _a4, t7_
+
+### dart/lib/src/theme.dart
+- **m15** theme.dart : BrefTheme.of choisit explicitement des palettes claires ou sombres (callouts, peers, series ; highlight, diffAdded et diffRemoved fondus sur colors.surface) et BrefTheme.onPeer(color) retourne noir ou blanc pour un contraste WCAG ≥ 4.5:1 : toute nouvelle couleur doit être définie pour les deux thèmes et rester lisible. — _a4, t9_
+
+### md/html.go
+- **m6** md/html.go safeURL lit le schéma avant ':' en ignorant espaces et caractères de contrôle (≤ 0x20, 0x7f), refuse javascript/vbscript/file et n'admet data: que pour data:image/(png|gif|jpeg|webp) suivi de ';' ou ',' (SVG refusé) ; les cas d'attaque sont dans md/html_test.go. md/inline.go : inlineParser.find mémoïse la dernière recherche par sous-chaîne (finds), ce qui évite l'analyse quadratique des balises HTML non fermées (<!--, <?, <![CDATA[). — _a4, t3_
+
+### meta.go
+- **m10** meta.go : ReadMeta valide et borne ce qu'il lit du store — positions en unités UTF-16 remappées sur le texte courant (newRemap), ids de fils et de messages valides, uniques et absents du document, nombres bornés (maxThreads 500, maxMessages 200, maxAnchors 64, maxName 256, maxMessage 10000), clés réparties par ot.Keys. Toute nouvelle donnée lue de metaNote doit être validée et bornée de même, avec un test dans meta_test.go. — _a4, t1_
 
 ## décision
 
