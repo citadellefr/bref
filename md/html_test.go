@@ -50,6 +50,22 @@ func TestRendererURL(t *testing.T) {
 	}
 }
 
+func TestInlineHTML(t *testing.T) {
+	for _, c := range []struct{ md, html string }{
+		{"*a* b", "<p><em>a</em> b</p>\n"},
+		{"**a** b", "<p><strong>a</strong> b</p>\n"},
+		{"*a **b** c*", "<p><em>a <strong>b</strong> c</em></p>\n"},
+		{"**x *y***", "<p><strong>x <em>y</em></strong></p>\n"},
+		{"~~gone~~ and ==hi==", "<p><del>gone</del> and <mark>hi</mark></p>\n"},
+		{"~~a *b* c~~", "<p><del>a <em>b</em> c</del></p>\n"},
+		{"==a **b** c==", "<p><mark>a <strong>b</strong> c</mark></p>\n"},
+	} {
+		if got := (Renderer{}).HTML(Parse(c.md)); got != c.html {
+			t.Errorf("%q: got %q, want %q", c.md, got, c.html)
+		}
+	}
+}
+
 func TestSafeURL(t *testing.T) {
 	for _, c := range []struct {
 		url  string
