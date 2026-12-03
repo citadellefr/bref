@@ -16,7 +16,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m4** Dans trame.Hub, room.flush appelle File.Encode(doc.Clone()) hors r.mu (sous saveMu), en concurrence avec Follow : un simple drapeau bodyDirty remis à false dans Encode peut manquer un édit appliqué entre Clone() et Encode() s'il n'est pas couplé à une empreinte du contenu encodé (maphash.Bytes). — _ag2, t2_
 
 ### dart/lib/src/editor.dart
-- **m9** Dans BrefEditor._changed (editor.dart:342), tout Edit non émis par l'éditeur (y compris session.reply qui ne touche pas noteBody) appelle _select -> _openThreadAt(_marks.extent), ce qui peut changer BrefComments.selected de façon synchrone pendant session.reply() ; dans CommentsPane._sendReply, ne vider _reply que si _opened == thread.id après session.reply(). — _ag5, t5_
+- **m9** (à_revérifier) Dans BrefEditor._changed (editor.dart:342), tout Edit non émis par l'éditeur (y compris session.reply qui ne touche pas noteBody) appelle _select -> _openThreadAt(_marks.extent), ce qui peut changer BrefComments.selected de façon synchrone pendant session.reply() ; dans CommentsPane._sendReply, ne vider _reply que si _opened == thread.id après session.reply(). — _ag5, t5_
 
 ### meta.go
 - **m8** Dans trame/ot, appeler ot.KeyBetween(last, "") en boucle pour créer des centaines de nœuds frères fait croître la longueur de clé au-delà de ot.maxName (64 octets) ; utiliser ot.Keys(n) pour répartir uniformément n clés courtes lors du chargement en masse. — _ag1, t1_
