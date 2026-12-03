@@ -15,8 +15,7 @@ default format for notes, and is released under the MIT license.
 
 > Bref is at its beginning: notes are edited together in live preview, the
 > syntax of the lines being edited shown as written, with mentions, links and
-> pictures your app provides, comments, tables, math and charts. Diagrams
-> come next.
+> pictures your app provides, comments, tables, math, charts and diagrams.
 
 Where things are and how to test fast: [docs/carte.md](docs/carte.md).
 
@@ -124,10 +123,10 @@ same way. `file:` is best avoided as a scheme of the host: Dart reads
 ## Blocks
 
 Typing `/` at the start of a line or after a space proposes what the editor
-writes by itself — headings, lists, a table, a callout, a formula, a chart —
-narrowed by what is typed after it. The one chosen is written as plain
-Markdown, on lines of its own when it needs them, with what is to be typed
-over selected. `BrefEditor.blocks` replaces the list: `blocks(strings)`
+writes by itself — headings, lists, a table, a callout, a formula, a chart,
+a diagram — narrowed by what is typed after it. The one chosen is written as
+plain Markdown, on lines of its own when it needs them, with what is to be
+typed over selected. `BrefEditor.blocks` replaces the list: `blocks(strings)`
 filtered, to leave out the ones marked `figure` where notes are read by
 something that does not draw them, or empty for no menu.
 
@@ -171,6 +170,23 @@ one over the other. Numbers are read with a point or a comma, and the axes
 write them the same way; a cell that is not a number is a hole. When the
 first column holds numbers, lines and points are placed by them. A block
 with no data to draw stays as written. `BrefTheme.series` are the colors.
+
+## Diagrams
+
+A block of code that says `mermaid` or `diagram` is drawn as a diagram, by
+Bref itself, from the part of [Mermaid](https://mermaid.js.org) it knows:
+`flowchart` (or `graph`) with its directions, shapes, labelled edges and
+subgraphs, and `sequenceDiagram` with participants, messages, notes,
+activations and `loop`, `alt` and `opt` blocks. A diagram wider than the
+note is narrowed to fit; a block Bref cannot read stays as written.
+
+````
+```mermaid
+flowchart LR
+  A[Write] --> B{Ready?}
+  B -->|yes| C[Share]
+```
+````
 
 ## Markdown
 

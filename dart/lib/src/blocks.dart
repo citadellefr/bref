@@ -26,8 +26,8 @@ class Block {
   final String before, selected, after;
   final Placement placement;
 
-  /// Whether the block is drawn, as a formula or a chart are: a host whose
-  /// notes are read elsewhere may leave those out.
+  /// Whether the block is drawn, as a formula, a chart or a diagram are: a
+  /// host whose notes are read elsewhere may leave those out.
   final bool figure;
 }
 
@@ -75,6 +75,22 @@ List<Block> blocks(BrefStrings s, {DateTime? now}) {
     chart(s.areaChart, Icons.area_chart, 'area', series),
     chart(s.pieChart, Icons.pie_chart_outline, 'pie', '| ${s.category} | ${s.series(1)} |\n| --- | --- |\n| A | 3 |\n| B | 4 |\n| C | 6 |'),
     chart(s.scatterChart, Icons.scatter_plot, 'scatter', '| x | ${s.series(1)} |\n| --- | --- |\n| 1 | 2 |\n| 2 | 3.5 |\n| 3 | 3 |\n| 4 | 6 |'),
+    Block(
+      s.flowchart,
+      Icons.account_tree_outlined,
+      '```mermaid\nflowchart TD\n  A[',
+      selected: s.step(1),
+      after: '] --> B[${s.step(2)}]\n```',
+      figure: true,
+    ),
+    Block(
+      s.sequenceDiagram,
+      Icons.swap_horiz,
+      '```mermaid\nsequenceDiagram\n  A->>B: ',
+      selected: s.message,
+      after: '\n```',
+      figure: true,
+    ),
     Block(s.link, Icons.link, '[', selected: s.linkText, after: '](https://)', placement: Placement.inline),
     Block(s.today, Icons.today, '${today.year}-${two(today.month)}-${two(today.day)}', placement: Placement.inline),
   ];

@@ -6,6 +6,8 @@ import 'package:flutter/widgets.dart';
 
 import 'chart/figure.dart';
 import 'chart/spec.dart';
+import 'diagram/figure.dart';
+import 'diagram/spec.dart';
 import 'host_cache.dart';
 import 'line_view.dart';
 import 'math/font.dart';
@@ -38,6 +40,28 @@ class _ChartFigure extends Figure {
 
   @override
   void paint(Canvas canvas, Offset at) => chart.paint(canvas, at);
+}
+
+/// A diagram narrowed to fit in [width].
+class _DiagramFigure extends Figure {
+  _DiagramFigure(this.diagram, double width)
+      : _scale = width > 0 && diagram.size.width > width ? width / diagram.size.width : 1;
+
+  final DiagramFigure diagram;
+  final double _scale;
+
+  @override
+  Size get size => diagram.size * _scale;
+
+  @override
+  void paint(Canvas canvas, Offset at) {
+    canvas
+      ..save()
+      ..translate(at.dx, at.dy)
+      ..scale(_scale);
+    diagram.paint(canvas, Offset.zero);
+    canvas.restore();
+  }
 }
 
 /// What a stretch of a line reads as.
@@ -89,9 +113,10 @@ class NoteLayout extends ChangeNotifier {
   TextStyle? _fold;
 
   /// The formulas laid out, by their source and how they are set, and the
-  /// charts laid out, by their source.
+  /// charts and diagrams laid out, by their source.
   final _formulas = <String, Formula>{};
   final _charts = <String, ChartFigure?>{};
+  final _diagrams = <String, DiagramFigure?>{};
   var _awaitsFont = false;
   var _disposed = false;
 
@@ -164,7 +189,7 @@ class NoteLayout extends ChangeNotifier {
     if (value == _width) return;
     _width = value;
     _reset();
-    _clearCharts();
+    _clearFigures();
   }
 
   void _restyle() {
@@ -173,7 +198,7 @@ class NoteLayout extends ChangeNotifier {
     _measureFont();
     _reset();
     _clearFormulas();
-    _clearCharts();
+    _clearFigures();
     notifyListeners();
   }
 
@@ -414,6 +439,10 @@ class NoteLayout extends ChangeNotifier {
           final chart? => _ChartFigure(chart),
           null => null,
         },
+      FigureKind.diagram => switch (_diagram(f.source)) {
+          final diagram? => _DiagramFigure(diagram, _width),
+          null => null,
+        },
     };
     return figure == null ? null : FigureView(figure, _width, _lineHeight, length);
   }
@@ -421,55 +450,70 @@ class NoteLayout extends ChangeNotifier {
   bool _hasFigure(FigureLine f) => switch (f.kind) {
         FigureKind.math => _formula(f.source, display: true) != null,
         FigureKind.chart => _chart(f.source) != null,
+        FigureKind.diagram => _diagram(f.source) != null,
       };
 
-  static const _maxCharts = 100;
+  static const _maxFigures = 100;
 
   /// The chart [source] describes, laid out once; null when it describes none.
-  ChartFigure? _chart(String source) {
-    if (_charts.containsKey(source)) {
-      final cached = _charts.remove(source);
-      _charts[source] = cached;
-      return cached;
+  ChartFigure? _chart(String source) => _cached(_charts, source, () {
+        final spec = ChartSpec.parse(source);
+        return spec == null ? null : ChartFigure(spec, width: _width, theme: _theme, scaler: _scaler);
+      });
+
+  /// The diagram [source] describes, laid out once; null when it describes
+  /// none.
+  DiagramFigure? _diagram(String source) => _cached(_diagrams, source, () {
+        final spec = DiagramSpec.parse(source);
+        return spec == null ? null : DiagramFigure(spec, _theme, textScaler: _scaler);
+      });
+
+  /// What [cache] holds for [source], made by [make] the first time; the
+  /// least recently used are let go past [_maxFigures].
+  T? _cached<T extends Figure>(Map<String, T?> cache, String source, T? Function() make) {
+    if (cache.containsKey(source)) {
+      final cached = cache.remove(source);
+      return cache[source] = cached;
     }
-    while (_charts.length >= _maxCharts) {
-      final evicted = _charts.remove(_charts.keys.first);
+    while (cache.length >= _maxFigures) {
+      final evicted = cache.remove(cache.keys.first);
       if (evicted != null) {
-        _dropChart(evicted);
+        _dropFigure(evicted);
         evicted.dispose();
       }
     }
-    final spec = ChartSpec.parse(source);
-    return _charts[source] = spec == null ? null : ChartFigure(spec, width: _width, theme: _theme, scaler: _scaler);
+    return cache[source] = make();
   }
 
-  void _clearCharts() {
-    for (final c in _charts.values) {
-      c?.dispose();
+  void _clearFigures() {
+    for (final f in [..._charts.values, ..._diagrams.values]) {
+      f?.dispose();
     }
     _charts.clear();
+    _diagrams.clear();
   }
 
-  void _dropChart(ChartFigure chart) {
+  void _dropFigure(Figure drawn) {
     _built.removeWhere((i) {
       final v = _views[i]!;
-      if (!_usesChart(v, chart)) return false;
+      if (!_usesFigure(v, drawn)) return false;
       v.dispose();
       _views[i] = null;
       return true;
     });
   }
 
-  static bool _usesChart(LineView v, ChartFigure chart) {
-    if (v is FigureView) {
-      final figure = v.figure;
-      return figure is _ChartFigure && identical(figure.chart, chart);
-    }
-    if (v is TextView) {
-      final figure = v.below?.figure;
-      return figure is _ChartFigure && identical(figure.chart, chart);
-    }
-    return false;
+  static bool _usesFigure(LineView v, Figure drawn) {
+    final figure = switch (v) {
+      FigureView() => v.figure,
+      TextView() => v.below?.figure,
+      _ => null,
+    };
+    return switch (figure) {
+      _ChartFigure(:final chart) => identical(chart, drawn),
+      _DiagramFigure(:final diagram) => identical(diagram, drawn),
+      _ => false,
+    };
   }
 
   static const _maxFormulas = 500;
@@ -878,7 +922,7 @@ class NoteLayout extends ChangeNotifier {
     _built.clear();
     _views.clear();
     _clearFormulas();
-    _clearCharts();
+    _clearFigures();
     super.dispose();
   }
 }
