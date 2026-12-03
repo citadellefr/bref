@@ -1,5 +1,8 @@
 include: package:flutter_lints/flutter.yaml
 
+formatter:
+  page_width: 120
+
 analyzer:
   language:
     strict-casts: true
@@ -9,6 +12,7 @@ analyzer:
     unused_import: error
     unused_local_variable: error
     dead_code: error
+    curly_braces_in_flow_control_structures: ignore
     invalid_use_of_visible_for_testing_member: error
   exclude:
     - build/**
