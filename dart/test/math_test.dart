@@ -15,6 +15,16 @@ import 'package:bref/src/theme.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _Rects implements ui.Canvas {
+  final rects = <ui.Rect>[];
+
+  @override
+  void drawRect(ui.Rect rect, ui.Paint paint) => rects.add(rect);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
 void main() {
   final font = MathFont.parse(File('fonts/latinmodern-math.otf').readAsBytesSync().buffer.asByteData());
 
@@ -349,5 +359,122 @@ void main() {
     paintFormula(fFinal);
     layout.dispose();
     expect(() => paintFormula(fFinal), throwsAssertionError);
+  });
+
+  test('a frame is four bars drawn inside its box', () {
+    final canvas = _Rects();
+    FrameBox(10, 8, 2, 1, ui.Paint()).paint(canvas, 5, 20);
+    expect(canvas.rects, const [
+      ui.Rect.fromLTRB(5, 12, 15, 13),
+      ui.Rect.fromLTRB(5, 21, 15, 22),
+      ui.Rect.fromLTRB(5, 12, 6, 22),
+      ui.Rect.fromLTRB(14, 12, 15, 22),
+    ]);
+  });
+
+  group('the outline of a glyph', () {
+    Uint8List bytes() => File('fonts/latinmodern-math.otf').readAsBytesSync();
+
+    List<int> number(int v) => [28, (v >> 8) & 0xFF, v & 0xFF];
+    List<int> numbers(List<int> values) => [for (final v in values) ...number(v)];
+
+    int indexEnd(ByteData d, int at) {
+      final count = d.getUint16(at);
+      if (count == 0) return at + 2;
+      final size = d.getUint8(at + 2);
+      var last = 0;
+      for (var b = 0; b < size; b++) {
+        last = last << 8 | d.getUint8(at + 3 + count * size + b);
+      }
+      return at + 3 + (count + 1) * size - 1 + last;
+    }
+
+    int indexStart(ByteData d, int at, int k) {
+      final count = d.getUint16(at), size = d.getUint8(at + 2);
+      var offset = 0;
+      for (var b = 0; b < size; b++) {
+        offset = offset << 8 | d.getUint8(at + 3 + k * size + b);
+      }
+      return at + 3 + (count + 1) * size - 1 + offset;
+    }
+
+    int charStrings(ByteData d) {
+      var cff = 0;
+      for (var k = 0; k < d.getUint16(4); k++) {
+        final entry = 12 + 16 * k;
+        if (String.fromCharCodes([for (var c = 0; c < 4; c++) d.getUint8(entry + c)]) == 'CFF ') cff = d.getUint32(entry + 8);
+      }
+      final top = indexEnd(d, cff + d.getUint8(cff + 2));
+      var at = indexStart(d, top, 0);
+      final end = indexStart(d, top, 1);
+      final operands = <int>[];
+      while (at < end) {
+        final b = d.getUint8(at++);
+        if (b == 17) return cff + operands.last;
+        if (b <= 21) {
+          operands.clear();
+        } else if (b == 28) {
+          operands.add(d.getInt16(at));
+          at += 2;
+        } else if (b == 29) {
+          operands.add(d.getInt32(at));
+          at += 4;
+        } else if (b == 30) {
+          int byte;
+          do {
+            byte = d.getUint8(at++);
+          } while (byte >> 4 != 15 && byte & 15 != 15);
+        } else if (b <= 246) {
+          operands.add(b - 139);
+        } else {
+          at++;
+          operands.add(0);
+        }
+      }
+      throw StateError('no CharStrings');
+    }
+
+    /// The shape of a glyph of the font whose charstring is [program].
+    GlyphShape shapeOf(List<int> program) {
+      final data = bytes();
+      final d = data.buffer.asByteData();
+      final strings = charStrings(d);
+      var glyph = 0, length = 0;
+      for (var g = 0; g < d.getUint16(strings); g++) {
+        final size = indexStart(d, strings, g + 1) - indexStart(d, strings, g);
+        if (size > length) (glyph, length) = (g, size);
+      }
+      expect(length, greaterThanOrEqualTo(program.length));
+      data.setRange(indexStart(d, strings, glyph), indexStart(d, strings, glyph) + program.length, program);
+      return MathFont.parse(data.buffer.asByteData()).shape(glyph);
+    }
+
+    List<double> bounds(List<int> body) {
+      final shape = shapeOf([...numbers([0, 0]), 21, ...body, 14]);
+      return [shape.left, shape.right, shape.height, shape.depth];
+    }
+
+    test('a curve then a line (rcurveline) and a line then a curve (rlinecurve)', () {
+      expect(bounds([...numbers([10, 20, 30, 40, 50, -60, 5, 7]), 24]), [0, 95, 60, 0]);
+      expect(bounds([...numbers([10, 5, 10, 20, 30, -10, 40, 0]), 25]), [0, 90, 25, 0]);
+    });
+
+    test('curves that start vertically (vvcurveto) or horizontally (hhcurveto), with the odd argument that bends the first', () {
+      expect(bounds([...numbers([5, 10, 20, 30, 40]), 26]), [0, 25, 80, 0]);
+      expect(bounds([...numbers([5, 10, 20, 30, 40, 1, 2, 3, 4]), 26]), [0, 27, 88, 0]);
+      expect(bounds([...numbers([5, 10, 20, 30, 40, 1, 2, 3, 4]), 27]), [0, 77, 38, 0]);
+    });
+
+    test('the four flexes come back to the line they left', () {
+      expect(bounds([...numbers([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), 12, 35]), [0, 36, 42, 0]);
+      expect(bounds([...numbers([10, 20, 5, 30, 40, 50, 60]), 12, 34]), [0, 210, 5, 0]);
+      expect(bounds([...numbers([10, 20, 30, -5, 40, 50, 60, -10, 70]), 12, 36]), [0, 260, 20, 0]);
+      expect(bounds([...numbers([10, 0, 10, 0, 10, 0, 10, 0, 10, 5, 7]), 12, 37]), [0, 57, 5, 0]);
+      expect(bounds([...numbers([0, 10, 0, 10, 0, 10, 0, 10, 5, 10, 7]), 12, 37]), [0, 5, 57, 0]);
+    });
+
+    test('a number of 16.16 bits is read as a fraction', () {
+      expect(bounds([255, 0, 0x0A, 0, 0, 255, 0, 0x14, 0x80, 0, 5]), [0, 10, 20.5, 0]);
+    });
   });
 }
