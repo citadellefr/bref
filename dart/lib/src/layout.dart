@@ -28,6 +28,18 @@ class _FormulaFigure extends Figure {
   void paint(Canvas canvas, Offset at) => formula.paint(canvas, at + Offset(0, formula.height));
 }
 
+class _ChartFigure extends Figure {
+  _ChartFigure(this.chart);
+
+  final ChartFigure chart;
+
+  @override
+  Size get size => chart.size;
+
+  @override
+  void paint(Canvas canvas, Offset at) => chart.paint(canvas, at);
+}
+
 /// What a stretch of a line reads as.
 class _Content {
   final children = <InlineSpan>[];
@@ -61,11 +73,12 @@ class NoteLayout extends ChangeNotifier {
   HostCache? _cache;
 
   /// The grid of each table, by the line it starts at.
-  final _grids = <int, TableGrid>{};
+  final _grids = <int, ({int last, TableGrid grid})>{};
 
   final _heights = <double>[];
   final _measured = <bool>[];
   final _views = <LineView?>[];
+  final _built = <int>{};
 
   /// The top of each line and the bottom of the last, valid up to
   /// [_validTops].
@@ -76,9 +89,9 @@ class NoteLayout extends ChangeNotifier {
   TextStyle? _fold;
 
   /// The formulas laid out, by their source and how they are set, and the
-  /// charts read, by their source.
+  /// charts laid out, by their source.
   final _formulas = <String, Formula>{};
-  final _charts = <String, ChartSpec?>{};
+  final _charts = <String, ChartFigure?>{};
   var _awaitsFont = false;
   var _disposed = false;
 
@@ -135,12 +148,13 @@ class NoteLayout extends ChangeNotifier {
 
   /// Lays out again the lines that asked about [dest], whose answer came.
   void answered(String dest) {
-    for (var i = 0; i < _views.length; i++) {
-      if (_views[i]?.asked.contains(dest) ?? false) {
-        _views[i]!.dispose();
-        _views[i] = null;
-      }
-    }
+    _built.removeWhere((i) {
+      final v = _views[i]!;
+      if (!v.asked.contains(dest)) return false;
+      v.dispose();
+      _views[i] = null;
+      return true;
+    });
     notifyListeners();
   }
 
@@ -150,6 +164,7 @@ class NoteLayout extends ChangeNotifier {
     if (value == _width) return;
     _width = value;
     _reset();
+    _clearCharts();
   }
 
   void _restyle() {
@@ -158,6 +173,7 @@ class NoteLayout extends ChangeNotifier {
     _measureFont();
     _reset();
     _clearFormulas();
+    _clearCharts();
     notifyListeners();
   }
 
@@ -175,9 +191,10 @@ class NoteLayout extends ChangeNotifier {
 
   void _reset() {
     _grids.clear();
-    for (final v in _views) {
-      v?.dispose();
+    for (final i in _built) {
+      _views[i]!.dispose();
     }
+    _built.clear();
     _views
       ..clear()
       ..length = text.lineCount;
@@ -232,23 +249,65 @@ class NoteLayout extends ChangeNotifier {
   /// Follows a splice of the text, after which the syntax of lines
   /// [restyled] changed, those of the splice aside.
   void splice(LineSplice s, (int, int) restyled) {
-    _grids.clear();
-    for (var i = s.index; i < s.index + s.removed; i++) {
-      _views[i]?.dispose();
-    }
-    _views.replaceRange(s.index, s.index + s.removed, List.filled(s.inserted, null));
-    _measured.replaceRange(s.index, s.index + s.removed, List.filled(s.inserted, false));
-    _heights.replaceRange(s.index, s.index + s.removed, [for (var i = 0; i < s.inserted; i++) _estimate(s.index + i)]);
-    _tops.replaceRange(s.index + 1, s.index + s.removed + 1, List.filled(s.inserted, 0.0));
-    final (from, to) = restyled;
-    for (var i = from; i < to && i < text.lineCount; i++) {
-      _views[i]?.dispose();
-      _views[i] = null;
-      _measured[i] = false;
-    }
+    final end = s.index + s.removed;
     final delta = s.inserted - s.removed;
-    int follow(int k) => k >= s.index + s.removed ? k + delta : math.min(k, s.index);
-    if (anchor >= s.index + s.removed) {
+    final (from, to) = restyled;
+    final restyleEnd = math.min(to, text.lineCount);
+    if (_grids.isNotEmpty) {
+      final kept = <int, ({int last, TableGrid grid})>{};
+      for (final MapEntry(key: first, value: entry) in _grids.entries) {
+        final int newFirst, newLast;
+        if (entry.last < s.index) {
+          newFirst = first;
+          newLast = entry.last;
+        } else if (first >= end) {
+          newFirst = first + delta;
+          newLast = entry.last + delta;
+        } else {
+          continue;
+        }
+        if (from < restyleEnd && newLast >= from && newFirst < restyleEnd) continue;
+        kept[newFirst] = (last: newLast, grid: entry.grid);
+      }
+      _grids
+        ..clear()
+        ..addAll(kept);
+    }
+    if (_built.isNotEmpty) {
+      final kept = <int>[];
+      for (final i in _built) {
+        if (i >= s.index && i < end) {
+          _views[i]!.dispose();
+          _views[i] = null;
+          continue;
+        }
+        final next = i >= end ? i + delta : i;
+        if (next >= from && next < restyleEnd) {
+          _views[i]!.dispose();
+          _views[i] = null;
+          continue;
+        }
+        kept.add(next);
+      }
+      _built
+        ..clear()
+        ..addAll(kept);
+    }
+    if (s.removed == 1 && s.inserted == 1) {
+      _views[s.index] = null;
+      _measured[s.index] = false;
+      _heights[s.index] = _estimate(s.index);
+    } else {
+      _views.replaceRange(s.index, end, List.filled(s.inserted, null));
+      _measured.replaceRange(s.index, end, List.filled(s.inserted, false));
+      _heights.replaceRange(s.index, end, [for (var i = 0; i < s.inserted; i++) _estimate(s.index + i)]);
+      _tops.replaceRange(s.index + 1, end + 1, List.filled(s.inserted, 0.0));
+    }
+    if (from < restyleEnd) {
+      _measured.fillRange(math.max(0, from), restyleEnd, false);
+    }
+    int follow(int k) => k >= end ? k + delta : math.min(k, s.index);
+    if (anchor >= end) {
       anchor += delta;
     } else if (anchor > s.index) {
       anchor = s.index;
@@ -306,9 +365,11 @@ class NoteLayout extends ChangeNotifier {
     if (cached != null) {
       cached.dispose();
       _views[i] = null;
+      _built.remove(i);
     }
     final v = preview ? _previewView(i) : _writtenView(i);
     _views[i] = v;
+    _built.add(i);
     final height = v.height;
     if (!_measured[i] || _heights[i] != height) {
       _measured[i] = true;
@@ -350,7 +411,7 @@ class NoteLayout extends ChangeNotifier {
           null => null,
         },
       FigureKind.chart => switch (_chart(f.source)) {
-          final spec? => ChartFigure(spec, width: _width, theme: _theme, scaler: _scaler),
+          final chart? => _ChartFigure(chart),
           null => null,
         },
     };
@@ -362,10 +423,53 @@ class NoteLayout extends ChangeNotifier {
         FigureKind.chart => _chart(f.source) != null,
       };
 
-  /// The chart [source] describes, read once; null when it describes none.
-  ChartSpec? _chart(String source) {
-    if (_charts.length > 100) _charts.clear();
-    return _charts.putIfAbsent(source, () => ChartSpec.parse(source));
+  static const _maxCharts = 100;
+
+  /// The chart [source] describes, laid out once; null when it describes none.
+  ChartFigure? _chart(String source) {
+    if (_charts.containsKey(source)) {
+      final cached = _charts.remove(source);
+      _charts[source] = cached;
+      return cached;
+    }
+    while (_charts.length >= _maxCharts) {
+      final evicted = _charts.remove(_charts.keys.first);
+      if (evicted != null) {
+        _dropChart(evicted);
+        evicted.dispose();
+      }
+    }
+    final spec = ChartSpec.parse(source);
+    return _charts[source] = spec == null ? null : ChartFigure(spec, width: _width, theme: _theme, scaler: _scaler);
+  }
+
+  void _clearCharts() {
+    for (final c in _charts.values) {
+      c?.dispose();
+    }
+    _charts.clear();
+  }
+
+  void _dropChart(ChartFigure chart) {
+    _built.removeWhere((i) {
+      final v = _views[i]!;
+      if (!_usesChart(v, chart)) return false;
+      v.dispose();
+      _views[i] = null;
+      return true;
+    });
+  }
+
+  static bool _usesChart(LineView v, ChartFigure chart) {
+    if (v is FigureView) {
+      final figure = v.figure;
+      return figure is _ChartFigure && identical(figure.chart, chart);
+    }
+    if (v is TextView) {
+      final figure = v.below?.figure;
+      return figure is _ChartFigure && identical(figure.chart, chart);
+    }
+    return false;
   }
 
   static const _maxFormulas = 500;
@@ -415,13 +519,13 @@ class NoteLayout extends ChangeNotifier {
   }
 
   void _dropFormula(Formula formula) {
-    for (var i = 0; i < _views.length; i++) {
-      final v = _views[i];
-      if (v != null && _usesFormula(v, formula)) {
-        v.dispose();
-        _views[i] = null;
-      }
-    }
+    _built.removeWhere((i) {
+      final v = _views[i]!;
+      if (!_usesFormula(v, formula)) return false;
+      v.dispose();
+      _views[i] = null;
+      return true;
+    });
   }
 
   static bool _usesFormula(LineView v, Formula formula) {
@@ -633,7 +737,9 @@ class NoteLayout extends ChangeNotifier {
 
   /// The widths of the columns of the table [t] is a row of: what its widest
   /// cells need, narrowed to the column of the note when they need more.
-  TableGrid _gridOf(TableLine t) => _grids[t.first] ??= () {
+  TableGrid _gridOf(TableLine t) => (_grids[t.first] ??= (last: t.last, grid: _buildGrid(t))).grid;
+
+  TableGrid _buildGrid(TableLine t) {
     final columns = t.align.length;
     final wanted = List.filled(columns, 0.0);
     for (var r = t.first; r <= math.min(t.last, t.first + _sampled); r++) {
@@ -655,7 +761,7 @@ class NoteLayout extends ChangeNotifier {
     final pad = 2 * TableGrid.padding;
     final widths = [for (final w in wanted) math.max(w, _charWidth * 3) + pad + 1];
     return TableGrid(_fitted(widths, math.max(_width - 1, 1)));
-  }();
+  }
 
   /// [widths] reduced to sum to at most [room]: the widest columns give
   /// way, to an equal width, while the narrow ones keep theirs.
@@ -691,14 +797,13 @@ class NoteLayout extends ChangeNotifier {
   /// Lets go of the lines laid out far from those shown.
   void forget(int first, int last) {
     const keep = 200;
-    for (var i = 0; i < _views.length; i++) {
-      if (i >= first - keep && i <= last + keep) {
-        i = last + keep;
-        continue;
-      }
-      _views[i]?.dispose();
+    final lo = first - keep, hi = last + keep;
+    _built.removeWhere((i) {
+      if (i >= lo && i <= hi) return false;
+      _views[i]!.dispose();
       _views[i] = null;
-    }
+      return true;
+    });
   }
 
   /// The offset of the text nearest to [p], in the coordinates of the
@@ -758,11 +863,13 @@ class NoteLayout extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    for (final v in _views) {
-      v?.dispose();
+    for (final i in _built) {
+      _views[i]!.dispose();
     }
+    _built.clear();
     _views.clear();
     _clearFormulas();
+    _clearCharts();
     super.dispose();
   }
 }

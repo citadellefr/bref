@@ -16,15 +16,17 @@ class NoteText {
 
   final _lines = <String>[];
   final _starts = <int>[];
+  var _split = 0;
+  var _shift = 0;
 
   int get lineCount => _lines.length;
 
   String line(int i) => _lines[i];
 
-  int lineStart(int i) => _starts[i];
+  int lineStart(int i) => i < _split ? _starts[i] : _starts[i] + _shift;
 
   /// Where line [i] ends, before its "\n".
-  int lineEnd(int i) => _starts[i] + _lines[i].length;
+  int lineEnd(int i) => lineStart(i) + _lines[i].length;
 
   int get length => lineEnd(_lines.length - 1);
 
@@ -35,7 +37,7 @@ class NoteText {
     var lo = 0, hi = _starts.length - 1;
     while (lo < hi) {
       final mid = (lo + hi + 1) >> 1;
-      if (_starts[mid] <= offset) {
+      if (lineStart(mid) <= offset) {
         lo = mid;
       } else {
         hi = mid - 1;
@@ -46,8 +48,9 @@ class NoteText {
 
   String substring(int start, int end) {
     final a = lineAt(start), b = lineAt(end);
-    if (a == b) return _lines[a].substring(start - _starts[a], end - _starts[a]);
-    final out = StringBuffer(_lines[a].substring(start - _starts[a]));
+    final startA = lineStart(a);
+    if (a == b) return _lines[a].substring(start - startA, end - startA);
+    final out = StringBuffer(_lines[a].substring(start - startA));
     for (var i = a + 1; i < b; i++) {
       out
         ..write('\n')
@@ -55,7 +58,7 @@ class NoteText {
     }
     out
       ..write('\n')
-      ..write(_lines[b].substring(0, end - _starts[b]));
+      ..write(_lines[b].substring(0, end - lineStart(b)));
     return out.toString();
   }
 
@@ -70,6 +73,8 @@ class NoteText {
       _starts.add(at);
       at += line.length + 1;
     }
+    _split = _lines.length;
+    _shift = 0;
   }
 
   /// Applies a delta of the flow, and tells which lines it replaced, null
@@ -95,18 +100,50 @@ class NoteText {
     return (index: first.index, removed: end - first.index - growth, inserted: end - first.index);
   }
 
+  void _moveSplit(int to) {
+    if (_shift == 0) {
+      _split = to;
+      return;
+    }
+    if (to > _split) {
+      for (var i = _split; i < to; i++) {
+        _starts[i] += _shift;
+      }
+    } else if (to < _split) {
+      for (var i = to; i < _split; i++) {
+        _starts[i] -= _shift;
+      }
+    }
+    _split = to;
+  }
+
   LineSplice _replace(int start, int end, String text) {
     final a = lineAt(start), b = lineAt(end);
-    final head = _lines[a].substring(0, start - _starts[a]);
-    final tail = _lines[b].substring(end - _starts[b]);
-    final lines = '$head$text$tail'.split('\n');
-    var offset = _starts[a];
-    _lines.replaceRange(a, b + 1, lines);
-    _starts.replaceRange(a, b + 1, List.filled(lines.length, 0));
-    for (var i = a; i < _lines.length; i++) {
-      _starts[i] = offset;
-      offset += _lines[i].length + 1;
+    final startA = lineStart(a), startB = lineStart(b);
+    final head = _lines[a].substring(0, start - startA);
+    final tail = _lines[b].substring(end - startB);
+    if (a == b && !text.contains('\n')) {
+      final updated = '$head$text$tail';
+      _moveSplit(a + 1);
+      _shift += updated.length - _lines[a].length;
+      if (_split == _lines.length) _shift = 0;
+      _lines[a] = updated;
+      return (index: a, removed: 1, inserted: 1);
     }
+    final lines = '$head$text$tail'.split('\n');
+    final oldEnd = startB + _lines[b].length + 1;
+    _moveSplit(b + 1);
+    _lines.replaceRange(a, b + 1, lines);
+    final starts = List.filled(lines.length, 0);
+    var offset = startA;
+    for (var i = 0; i < lines.length; i++) {
+      starts[i] = offset;
+      offset += lines[i].length + 1;
+    }
+    _starts.replaceRange(a, b + 1, starts);
+    _split = a + lines.length;
+    _shift += offset - oldEnd;
+    if (_split == _lines.length) _shift = 0;
     return (index: a, removed: b - a + 1, inserted: lines.length);
   }
 }
