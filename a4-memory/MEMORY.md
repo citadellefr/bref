@@ -8,7 +8,7 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m2** (à_revérifier) (dormante : jamais utile, 0/8) Tests dans bref (Dart et Go) — Dart : créer une fois `/data/tmp/app-env.sh` via `TMPDIR=/data/tmp nix-shell /home/me/Code/Citadelle/app/shell.nix --run 'export -p' > /data/tmp/app-env.sh`, puis lancer `cd dart && bash -c '. /data/tmp/app-env.sh; export TMPDIR=/data/tmp; flutter analyze && flutter test test/<fichier>.dart'`. Go : toujours `GOWORK=off go vet . ./md` et `GOWORK=off go test -race . ./md` (lister `. ./md` et `test/<fichier>.dart` explicitement pour rester compatible avec test_guard). — _orchestra_
 
 ### dart/lib/src/editor.dart
-- **m13** BrefEditor distingue ses propres édits (_local autour de _edit/_replaceAll), les édits distants (flux synchrone _session.authored -> _remoteEdit) et les édits locaux externes (session.undo/redo/restoreText résolus dans _sessionChanged via _pending) ; _pending n'est posé que si le texte de noteBody a effectivement changé (splice != null), évitant tout _select intempestif sur les édits d'attributs seuls ou de fils de commentaires. — _ag6, t6_
+- **m13** (à_revérifier) BrefEditor distingue ses propres édits (_local autour de _edit/_replaceAll), les édits distants (flux synchrone _session.authored -> _remoteEdit) et les édits locaux externes (session.undo/redo/restoreText résolus dans _sessionChanged via _pending) ; _pending n'est posé que si le texte de noteBody a effectivement changé (splice != null), évitant tout _select intempestif sur les édits d'attributs seuls ou de fils de commentaires. — _ag6, t6_
 
 ## piège
 
@@ -17,6 +17,10 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 
 ### dart/lib/src/editor.dart
 - **m9** (à_revérifier) Dans BrefEditor._changed (editor.dart:342), tout Edit non émis par l'éditeur (y compris session.reply qui ne touche pas noteBody) appelle _select -> _openThreadAt(_marks.extent), ce qui peut changer BrefComments.selected de façon synchrone pendant session.reply() ; dans CommentsPane._sendReply, ne vider _reply que si _opened == thread.id après session.reply(). — _ag5, t5_
+- **m19** Dans trame, Node.text (`_flow?.delta`) matérialise tout le Delta du Flow à chaque accès après un édit ; côté éditeur, maintenir les runs d'attributs (`by`) incrémentalement depuis les Deltas de `session.changes` évite de reconstruire un Delta de 1 Mo à chaque frappe (attention : `Op.retain(n, {'by': ''})` supprime l'attribut `by`). — _ag2, t8_
+
+### dart/lib/src/note_syntax.dart
+- **m17** Dans NoteSyntax.splice, lorsque delta != 0, les entrées déjà cachées dans _lines pour les blocs table (TableLine.first/last) et figure top-level (FigureLine.first/last) situés après le splice doivent être invalidées (_lines.fillRange(t.line, t.last + 1, null)), sinon syntax.line(i) renvoie des indices de lignes périmés. — _ag1, t7_
 
 ### meta.go
 - **m8** Dans trame/ot, appeler ot.KeyBetween(last, "") en boucle pour créer des centaines de nœuds frères fait croître la longueur de clé au-delà de ot.maxName (64 octets) ; utiliser ot.Keys(n) pour répartir uniformément n clés courtes lors du chargement en masse. — _ag1, t1_
@@ -28,9 +32,12 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 - **m5** Dans `bref.go`, `n.editors[by.ID]` est enregistré dans `Follow` (et jamais dans `Check`) afin que seuls les édits acceptés et appliqués par `trame` soient attribués dans `OnSave`, y compris ceux hors `Body` ou sans édit dérivé (`more`) ; `Follow` évite aussi `ot.Compose` hors `Body` ou lorsqu'il n'y a qu'un seul changement texte sur `Body`. — _a4, t2_
 
 ### dart/lib/bref.dart
-- **m12** Rétrocompatibilité stricte bref 1.0 (côté Dart / app) : ne jamais renommer, modifier ou supprimer les 62 membres existants de `BrefStrings` (tout ajout doit avoir une valeur par défaut), garder `BrefEditor` compatible avec un enrobage externe `Semantics(container: true, textField: true, multiline: true, label: 'Message')`, et marquer `figure: true` tout nouveau bloc graphique dans `blocks()`. — _orchestra_
+- **m12** (à_revérifier) Rétrocompatibilité stricte bref 1.0 (côté Dart / app) : ne jamais renommer, modifier ou supprimer les 62 membres existants de `BrefStrings` (tout ajout doit avoir une valeur par défaut), garder `BrefEditor` compatible avec un enrobage externe `Semantics(container: true, textField: true, multiline: true, label: 'Message')`, et marquer `figure: true` tout nouveau bloc graphique dans `blocks()`. — _orchestra_
 
 ## décision
 
 ### dart/lib/src/diagram/
-- **m3** (dormante : jamais utile, 0/8) Décision produit bref 1.0 (humain, 2026-12-01) : les diagrammes (« Diagrams come next ») utilisent un sous-ensemble Mermaid dans les blocs clôturés ```mermaid et ```diagram, couvrant les organigrammes (flowchart/graph TD/LR/BT/RL) et les diagrammes de séquence (sequenceDiagram), rendus à 100 % en pur Dart/Canvas sans WebView, avec repli en code brut si invalide et entrées figure: true dans le menu `/`. — _orchestra_
+- **m3** (à_revérifier) (dormante : jamais utile, 0/8) Décision produit bref 1.0 (humain, 2026-12-01) : les diagrammes (« Diagrams come next ») utilisent un sous-ensemble Mermaid dans les blocs clôturés ```mermaid et ```diagram, couvrant les organigrammes (flowchart/graph TD/LR/BT/RL) et les diagrammes de séquence (sequenceDiagram), rendus à 100 % en pur Dart/Canvas sans WebView, avec repli en code brut si invalide et entrées figure: true dans le menu `/`. — _orchestra_
+
+## préférence
+- **m21** Depuis le 2026-12-03, l'humain veut que le sous-système bref tourne sur le harness claude (opus pour l'orchestra et les agents, sonnet pour les subagents, le lead et le librarian) et non plus sur agy/Gemini : les nouvelles tâches de bref se profilent en claude (opus ou sonnet). — _orchestra_
