@@ -78,10 +78,10 @@ Vue générée par a4 — ne pas éditer (outils remember / forget, `a4 mem`, pa
 ## décision
 
 ### dart/
-- **m34** Le code Dart de bref est formaté par `dart format` à 120 colonnes (`formatter: page_width: 120` dans dart/analysis_options.yaml) et la CI le contrôle (`dart format --output=none --set-exit-if-changed .`, Flutter épinglé 3.47.4) ; décision de l'humain du 2026-12-03. Toute modification Dart ultérieure doit passer `cd dart && dart format .` avant commit. — _orchestra_
+- **m34** (à_revérifier) Le code Dart de bref est formaté par `dart format` à 120 colonnes (`formatter: page_width: 120` dans dart/analysis_options.yaml) et la CI le contrôle (`dart format --output=none --set-exit-if-changed .`, Flutter épinglé 3.47.4) ; décision de l'humain du 2026-12-03. Toute modification Dart ultérieure doit passer `cd dart && dart format .` avant commit. — _orchestra_
 
 ### dart/lib/src/diagram/
 - **m3** (à_revérifier) (dormante : jamais utile, 0/8) Décision produit bref 1.0 (humain, 2026-12-01) : les diagrammes (« Diagrams come next ») utilisent un sous-ensemble Mermaid dans les blocs clôturés ```mermaid et ```diagram, couvrant les organigrammes (flowchart/graph TD/LR/BT/RL) et les diagrammes de séquence (sequenceDiagram), rendus à 100 % en pur Dart/Canvas sans WebView, avec repli en code brut si invalide et entrées figure: true dans le menu `/`. — _orchestra_
 
 ## préférence
-- **m21** Depuis le 2026-12-03, l'humain veut que le sous-système bref tourne sur le harness claude (opus pour l'orchestra et les agents, sonnet pour les subagents, le lead et le librarian) et non plus sur agy/Gemini : les nouvelles tâches de bref se profilent en claude (opus ou sonnet). — _orchestra_
+- **m21** (dormante : jamais utile, 0/8) Depuis le 2026-12-03, l'humain veut que le sous-système bref tourne sur le harness claude (opus pour l'orchestra et les agents, sonnet pour les subagents, le lead et le librarian) et non plus sur agy/Gemini : les nouvelles tâches de bref se profilent en claude (opus ou sonnet). — _orchestra_
