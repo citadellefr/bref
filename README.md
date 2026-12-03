@@ -13,9 +13,9 @@ shown as you type. It comes in two parts:
 It is developed by [Citadelle](https://github.com/citadellefr), where it is the
 default format for notes, and is released under the MIT license.
 
-> Bref is at its beginning: notes are edited together in live preview, the
-> syntax of the lines being edited shown as written, with mentions, links and
-> pictures your app provides, comments, tables, math, charts and diagrams.
+> Bref 1.0 is stable. Notes are edited together in live preview, the syntax of
+> the lines being edited shown as written, with mentions, links and pictures
+> your app provides, comments, tables, math, charts, diagrams and footnotes.
 
 Where things are and how to test fast: [docs/carte.md](docs/carte.md).
 
@@ -51,9 +51,13 @@ a note is a single node, `body`, whose text is the file's, one paragraph per
 line. Its characters carry one attribute, `by`, the ID of who wrote them,
 which the hub sets and never writes in the file.
 
-`OnLinks` is told, as a note is saved, of the links, mentions and pictures
-added since the last save, each with who wrote it: to notify people
-mentioned, or to index the links between notes.
+`OnLinks` is told, once a note has been saved, of the links, mentions and
+pictures added since the last save, each with who wrote it: to notify people
+mentioned, or to index the links between notes. `OnSave` is given the file
+after each successful save, with the IDs of those who edited it, taken when
+the file was encoded: to keep its versions. A save that failed is tried again,
+so `OnSave` may be given the same file twice. Both run on the saving goroutine
+of the note, which they should not hold up.
 
 ## Client
 
@@ -64,6 +68,10 @@ final session = DocSession(
 
 BrefEditor(session: session);
 ```
+
+The session is the `DocSession` of trame v0.6.0 or later. Disposing it writes
+the offline draft, or erases it once the note is saved, and `flushDraft()`
+writes it on demand, for an app that may be closed at any time.
 
 The editor shows the note as it reads, the Markdown of the lines being edited
 shown as it is written, with the carets and selections of everyone else;
@@ -191,7 +199,10 @@ flowchart LR
 ## Markdown
 
 Package `md` reads Markdown as CommonMark and GitHub do, with front matter,
-`$math$`, `==highlights==` and `[[wiki links]]`. Each node knows where it lies
+`$math$`, `==highlights==`, `[[wiki links]]` and footnotes: a reference
+`text[^note]` and, on a line of its own at the top level or in a list, its
+definition `[^note]: The text`, which goes on in the lines indented after it.
+A reference with no definition stays as written. Each node knows where it lies
 in the source and which of its characters are syntax:
 
 ```go

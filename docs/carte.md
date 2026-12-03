@@ -3,7 +3,7 @@
 ## But et place
 Notes Markdown éditées à plusieurs en temps réel : analyseur Markdown Go (CommonMark + GFM), hub de notes
 au-dessus de trame, éditeur Flutter (maths, graphiques, commentaires, historique).
-Dépend de **trame** (Go : `go.mod` ; Dart : `ref:` de `dart/pubspec.yaml`, les deux tags peuvent différer).
+Dépend de **trame** (Go : `go.mod` ; Dart : `ref:` de `dart/pubspec.yaml`, les deux tags peuvent différer ; tous deux à v0.6.0).
 Dépendants : **server** (`go.mod`) et **app** (`pubspec.yaml`, `ref:`).
 
 ## Arborescence
@@ -11,7 +11,7 @@ Dépendants : **server** (`go.mod`) et **app** (`pubspec.yaml`, `ref:`).
 - `md/` : analyseur Markdown Go (blocs, inline, tableaux, HTML), tests de spécification et fuzz.
 - `testdata/md/` : cas de référence rejoués par Go et Dart.
 - `dart/lib/src/` : éditeur Flutter ; `md/` analyseur Dart, `math/` formules, `chart/` graphiques,
-  `diagram/` moteur Mermaid, pas encore branché à l'éditeur.
+  `diagram/` moteur Mermaid ; les blocs `mermaid` et `diagram` sont dessinés dans l'éditeur.
 
 ## Où est X ?
 - Session (liaison au hub) : celle de trame, `trame/dart/lib/src/session.dart` ; note sans hub : `localNote` (`dart/lib/src/local.dart`)
@@ -32,6 +32,15 @@ Dart : `flutter test`, pas `dart test`, via le shell.nix d'app (`../../app/shell
 - voie rapide (environnement sourcé, sans nix-shell à chaque commande) : `app/docs/carte.md` de Citadelle
 - banc : `BREF_BENCH=1 flutter test test/bench_test.dart`
 Contre un trame local : `dart/pubspec_overrides.yaml` non suivi (`dependency_overrides`).
+
+## CI et commandes locales
+`.github/workflows/ci.yml` lance deux jobs :
+- Go : `go vet`, `gofmt`, `go test -race` avec couverture Go ≥ 95 %, benchmark `Keystroke`.
+- Flutter : `flutter analyze`, `flutter test` avec couverture Dart ≥ 95 %, benchmarks `BREF_BENCH=1`,
+  test Web sous Chrome (`test/clipboard_web_test.dart`), contrôle `dart format` à 120 colonnes
+  (`page_width: 120` dans `dart/analysis_options.yaml`).
+
+En local : `GOWORK=off go test -race ./...` puis, dans `dart/`, `flutter analyze` et `flutter test test`.
 
 ## Publier
 Rien n'est poussé sans l'humain. 1. Si trame change, passer son tag dans `go.mod` et

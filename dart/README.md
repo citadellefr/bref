@@ -9,5 +9,6 @@ import 'package:bref/bref.dart';
 BrefEditor(session: session, theme: BrefTheme.of(context));
 ```
 
-The session is [trame's](https://github.com/citadellefr/trame) `DocSession`.
-See the [repository README](https://github.com/citadellefr/bref#readme).
+The session is the `DocSession` of [trame](https://github.com/citadellefr/trame)
+v0.6.0 or later. Everything else is in the
+[repository README](https://github.com/citadellefr/bref#readme).
