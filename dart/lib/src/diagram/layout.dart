@@ -10,7 +10,6 @@ typedef DiagramTextFactory = TextPainter Function(
   required double scale,
   required double maxWidth,
   FontWeight fontWeight,
-  Color? color,
   int maxLines,
   TextAlign align,
 });
@@ -57,13 +56,11 @@ class PlacedSubgraph {
     required this.rect,
     required this.title,
     required this.titleAt,
-    required this.depth,
   });
 
   final Rect rect;
   final TextPainter title;
   final Offset titleAt;
-  final int depth;
 }
 
 class PlacedFlowNode {
@@ -657,7 +654,6 @@ FlowchartLayout layoutFlowchart(
         rect: shifted,
         title: sgTitlePainters[s],
         titleAt: Offset(shifted.left + 12.0, shifted.top + 6.0),
-        depth: sgDepth[s],
       ),
     );
   }
@@ -850,7 +846,6 @@ class PlacedBlockDivider {
 
 class PlacedSequenceBlock {
   const PlacedSequenceBlock({
-    required this.kind,
     required this.rect,
     required this.tagRect,
     required this.tagLabel,
@@ -860,7 +855,6 @@ class PlacedSequenceBlock {
     this.conditionLabelAt,
   });
 
-  final SequenceBlockKind kind;
   final Rect rect;
   final Rect tagRect;
   final TextPainter tagLabel;
@@ -1230,7 +1224,6 @@ SequenceLayout layoutSequence(
           final bottomY = y + 6.0;
           rawBlocks.add(
             PlacedSequenceBlock(
-              kind: item.kind,
               rect: Rect.fromLTRB(frameLeft, topY, frameRight, bottomY),
               tagRect: tagRect,
               tagLabel: tagTp,
@@ -1315,7 +1308,6 @@ SequenceLayout layoutSequence(
   final placedBlocks = [
     for (final b in rawBlocks)
       PlacedSequenceBlock(
-        kind: b.kind,
         rect: b.rect.shift(shift),
         tagRect: b.tagRect.shift(shift),
         tagLabel: b.tagLabel,
