@@ -41,4 +41,4 @@ Rien n'est poussé sans l'humain. 1. Si trame change, passer son tag dans `go.mo
 4. Commit puis `git tag vX.Y.Z`. 5. Server (`go.mod`) et app (`pubspec.yaml`) changent ensuite leur version.
 
 ## Renvois
-`README.md` (API publique : serveur, client, blocs, maths, graphiques, Markdown), `CHANGELOG.md`.
+`README.md` (principes, API publique : serveur, client, blocs, maths, graphiques, Markdown, tests), `CHANGELOG.md`.
