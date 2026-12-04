@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0 — 2026-12-03
+
+First stable release.
+
+- Go and Dart public APIs are frozen: compatibility tests check at compile time
+  the Go API of v0.10.1 and the Dart API of v0.12.0, including all 72 members
+  of `BrefStrings`.
+- Backward compatible with 0.12: no exported identifier is removed or changed.
+
 ## 0.14.0 — 2026-12-03
 
 - Go: built on trame v0.6.0: `OnSave` and `OnLinks` run once the save has
